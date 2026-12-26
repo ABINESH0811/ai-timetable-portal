@@ -1,0 +1,846 @@
+import os
+from collections import defaultdict
+from functools import wraps
+from flask import (
+    Flask, render_template, request, redirect, url_for,
+    flash, session, jsonify, send_file
+)
+from werkzeug.utils import secure_filename
+
+from models import (
+    db, AdminUser, DepartmentSetting, SyllabusVersion, Course,
+    Faculty, FacultyExternalDuty, AcademicClass, FixedSlot,
+    CourseAllocation, TimetableRun, TimetableSlot
+)
+from services.syllabus_parser import parse_syllabus_pdf
+from services.solver import generate_timetable
+from services.predictor import analyze_run_workload, forecast_staffing, forecast_multi_year_rollout
+from services.exporter import export_run_pdf, export_run_excel
+from services.timetable_importer import parse_other_dept_timetable_pdf
+
+app = Flask(__name__)
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "sjc-cca-portal-secret-2026")
+
+db_url = os.environ.get("DATABASE_URL", "sqlite:///timetable_portal.db")
+if db_url.startswith("postgres://"):
+    db_url = db_url.replace("postgres://", "postgresql://", 1)
+
+app.config["SQLALCHEMY_DATABASE_URI"] = db_url
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+# Prevents dropped-connection errors when Neon wakes from idle
+app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True, "pool_recycle": 300}
+app.config["UPLOAD_FOLDER"] = os.path.join(os.path.dirname(__file__), "uploads")
+os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+
+db.init_app(app)
+
+DAY_LABELS = ["A", "B", "C", "D", "E", "F"]
+
+
+def init_defaults():
+    with app.app_context():
+    db.create_all()
+    init_defaults()
+    if not AdminUser.query.filter_by(username="admin").first():
+        admin = AdminUser(username="admin")
+        admin.set_password("admin123")
+        db.session.add(admin)
+    if not DepartmentSetting.query.first():
+        db.session.add(DepartmentSetting())
+    db.session.commit()
+
+
+def login_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not session.get("admin_id"):
+            return redirect(url_for("login"))
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+@app.context_processor
+def inject_globals():
+    return {
+        "dept_settings": DepartmentSetting.query.first(),
+        "day_labels": DAY_LABELS,
+        "admin_username": session.get("admin_username"),
+    }
+
+
+def _detect_run_clashes(run: TimetableRun):
+    """Returns (clashes_list, faculty_bookings_map) for a TimetableRun."""
+    class_map = {
+        ac.id: ac
+        for ac in AcademicClass.query.filter_by(
+            academic_year=run.academic_year, semester_type=run.semester_type
+        ).all()
+    }
+    bookings = defaultdict(lambda: defaultdict(list))
+
+    for s in run.slots:
+        if not s.faculty_initials:
+            continue
+        cls_name = class_map[s.class_id].display_name if s.class_id in class_map else ""
+        for ini in [p.strip() for p in s.faculty_initials.split("+") if p.strip()]:
+            bookings[ini][(s.day_order, s.hour_slot)].append({
+                "class_name": cls_name,
+                "subject": s.subject_label,
+                "is_lab": s.is_lab,
+                "is_bca": False,
+            })
+
+    duties = FacultyExternalDuty.query.filter_by(
+        academic_year=run.academic_year, semester_type=run.semester_type
+    ).all()
+    for d in duties:
+        bookings[d.faculty.initials][(d.day_order, d.hour_slot)].append({
+            "class_name": "External",
+            "subject": d.label,
+            "is_lab": "lab" in d.label.lower(),
+            "is_bca": True,
+        })
+
+    fac_names = {f.initials: f.name for f in Faculty.query.all()}
+    clashes = []
+    clash_cells = set()  # (initials, day_order, hour_slot)
+
+    for ini, slot_map in bookings.items():
+        for (d, h), items in slot_map.items():
+            if len(items) > 1:
+                # Combined electives (same DSE subject across multiple classes) are not clashes
+                is_combined_dse = all(
+                    (not x["is_bca"]) and x["subject"].upper().startswith("DSE") and x["subject"] == items[0]["subject"]
+                    for x in items
+                )
+                if not is_combined_dse:
+                    clash_cells.add((ini, d, h))
+                    desc = " and ".join(f"{x['subject']} ({x['class_name']})" for x in items)
+                    clashes.append({
+                        "faculty": f"{fac_names.get(ini, ini)} ({ini})",
+                        "slot": f"Day {DAY_LABELS[d]} - Hour {h}",
+                        "detail": desc,
+                    })
+
+    return clashes, bookings, clash_cells
+
+
+# -------------------- AUTH --------------------
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if session.get("admin_id"):
+        return redirect(url_for("dashboard"))
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        user = AdminUser.query.filter_by(username=username).first()
+        if user and user.check_password(password):
+            session["admin_id"] = user.id
+            session["admin_username"] = user.username
+            flash("Welcome back! Signed in as Administrator.", "success")
+            return redirect(url_for("dashboard"))
+        flash("Invalid username or password.", "danger")
+    return render_template("login.html")
+
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    flash("Signed out successfully.", "info")
+    return redirect(url_for("login"))
+
+
+# -------------------- DASHBOARD --------------------
+
+@app.route("/")
+@login_required
+def dashboard():
+    latest_run = TimetableRun.query.order_by(TimetableRun.created_at.desc()).first()
+    audit = analyze_run_workload(latest_run.id) if latest_run else None
+    forecast = forecast_staffing(semester_type="EVEN")
+
+    stats = {
+        "classes": AcademicClass.query.count(),
+        "faculty": Faculty.query.filter_by(is_active=True).count(),
+        "syllabi": SyllabusVersion.query.count(),
+        "fixed_slots": FixedSlot.query.count(),
+        "runs": TimetableRun.query.count(),
+    }
+    hod = Faculty.query.filter(db.func.lower(Faculty.designation) == "hod").first()
+    hod_load = 0
+    if audit and hod:
+        match = [r for r in audit["faculty_rows"] if r["id"] == hod.id]
+        hod_load = match[0]["total_hours"] if match else 0
+
+    return render_template(
+        "dashboard.html",
+        stats=stats,
+        latest_run=latest_run,
+        audit=audit,
+        forecast=forecast,
+        hod=hod,
+        hod_load=hod_load,
+    )
+
+
+# -------------------- SYLLABUS MANAGER & PDF PARSER --------------------
+
+@app.route("/syllabi", methods=["GET", "POST"])
+@login_required
+def syllabi():
+    parsed_preview = None
+
+    if request.method == "POST":
+        action = request.form.get("action")
+
+        if action == "upload_pdf":
+            pdf_file = request.files.get("syllabus_pdf")
+            if not pdf_file or not pdf_file.filename.lower().endswith(".pdf"):
+                flash("Please upload a valid LOCF syllabus PDF file.", "danger")
+                return redirect(url_for("syllabi"))
+            fname = secure_filename(pdf_file.filename)
+            fpath = os.path.join(app.config["UPLOAD_FOLDER"], fname)
+            pdf_file.save(fpath)
+            try:
+                parsed_preview = parse_syllabus_pdf(fpath)
+                parsed_preview["source_pdf"] = fname
+                flash(
+                    f"Extracted {len(parsed_preview['courses'])} courses from {fname}. "
+                    "Review acronyms & streams below, then click Save Syllabus.",
+                    "info",
+                )
+            except Exception as exc:
+                flash(f"PDF parsing error: {exc}", "danger")
+
+        elif action == "save_parsed":
+            name = request.form.get("syllabus_name", "").strip()
+            ptype = request.form.get("program_type", "UG")
+            ryear = int(request.form.get("revision_year", 2027))
+            src_pdf = request.form.get("source_pdf", "")
+
+            if not name:
+                flash("Syllabus name is required.", "danger")
+                return redirect(url_for("syllabi"))
+            if SyllabusVersion.query.filter_by(name=name).first():
+                flash(f"A syllabus named '{name}' already exists. Choose a unique name.", "warning")
+                return redirect(url_for("syllabi"))
+
+            sv = SyllabusVersion(name=name, program_type=ptype, revision_year=ryear, source_pdf=src_pdf)
+            db.session.add(sv)
+            db.session.flush()
+
+            sems = request.form.getlist("semester[]")
+            codes = request.form.getlist("course_code[]")
+            titles = request.form.getlist("title[]")
+            acronyms = request.form.getlist("acronym[]")
+            ctypes = request.form.getlist("course_type[]")
+            hours_list = request.form.getlist("hours_per_week[]")
+            credits_list = request.form.getlist("credits[]")
+            streams = request.form.getlist("stream[]")
+            labs = request.form.getlist("is_lab[]")
+
+            saved_count = 0
+            for i in range(len(codes)):
+                hrs = int(hours_list[i] or 0)
+                stream = streams[i]
+                is_ext = (stream == "External")
+                is_lab = (labs[i] == "1")
+                db.session.add(Course(
+                    syllabus_version_id=sv.id,
+                    semester=int(sems[i] or 1),
+                    course_code=codes[i].strip(),
+                    title=titles[i].strip(),
+                    acronym=acronyms[i].strip() or codes[i].strip(),
+                    course_type=ctypes[i].strip(),
+                    hours_per_week=hrs,
+                    credits=int(credits_list[i] or 0),
+                    stream=stream,
+                    is_external=is_ext,
+                    is_lab=is_lab,
+                    lab_block_size=(3 if hrs == 3 else 2) if is_lab and hrs > 0 else 1,
+                    is_combined=(ctypes[i].strip() == "ES"),
+                ))
+                saved_count += 1
+
+            db.session.commit()
+            flash(f"Saved '{name}' with {saved_count} courses.", "success")
+            return redirect(url_for("syllabi", view_id=sv.id))
+
+        elif action == "update_course":
+            cid = int(request.form.get("course_id"))
+            course = Course.query.get_or_404(cid)
+            course.acronym = request.form.get("acronym", course.acronym).strip()
+            course.hours_per_week = int(request.form.get("hours_per_week", course.hours_per_week))
+            course.stream = request.form.get("stream", course.stream)
+            course.is_external = (course.stream == "External")
+            course.is_lab = ("is_lab" in request.form)
+            db.session.commit()
+            flash(f"Updated {course.course_code} ({course.acronym}).", "success")
+            return redirect(url_for("syllabi", view_id=course.syllabus_version_id))
+
+        elif action == "delete_syllabus":
+            sid = int(request.form.get("syllabus_id"))
+            if AcademicClass.query.filter_by(syllabus_version_id=sid).first():
+                flash("Cannot delete a syllabus currently linked to active classes.", "danger")
+            else:
+                sv = SyllabusVersion.query.get_or_404(sid)
+                db.session.delete(sv)
+                db.session.commit()
+                flash("Syllabus deleted.", "info")
+            return redirect(url_for("syllabi"))
+
+    all_syllabi = SyllabusVersion.query.order_by(SyllabusVersion.revision_year.desc(), SyllabusVersion.program_type).all()
+    view_id = request.args.get("view_id", type=int) or (all_syllabi[0].id if all_syllabi else None)
+    selected_syllabus = SyllabusVersion.query.get(view_id) if view_id else None
+    courses = (
+        Course.query.filter_by(syllabus_version_id=selected_syllabus.id)
+        .order_by(Course.semester, Course.course_code).all()
+        if selected_syllabus else []
+    )
+
+    return render_template(
+        "syllabi.html",
+        syllabi=all_syllabi,
+        selected_syllabus=selected_syllabus,
+        courses=courses,
+        parsed_preview=parsed_preview,
+    )
+
+
+# -------------------- FACULTY & EXTERNAL BCA DUTIES --------------------
+
+@app.route("/faculty", methods=["GET", "POST"])
+@login_required
+def faculty():
+    if request.method == "POST":
+        action = request.form.get("action")
+
+        if action == "add_faculty":
+            initials = request.form.get("initials", "").strip().upper()
+            name = request.form.get("name", "").strip()
+            designation = request.form.get("designation", "Assistant Professor")
+            stream = request.form.get("stream", "Commerce")
+            max_hours = int(request.form.get("max_hours", 14 if designation == "HoD" else 16))
+            if not initials or not name:
+                flash("Initials and Name are required.", "danger")
+            elif Faculty.query.filter_by(initials=initials).first():
+                flash(f"Faculty with initials '{initials}' already exists.", "warning")
+            else:
+                db.session.add(Faculty(
+                    initials=initials, name=name, designation=designation,
+                    stream=stream, max_hours=max_hours
+                ))
+                db.session.commit()
+                flash(f"Added {name} ({initials}).", "success")
+
+        elif action == "update_faculty":
+            fid = int(request.form.get("faculty_id"))
+            f = Faculty.query.get_or_404(fid)
+            f.name = request.form.get("name", f.name).strip()
+            f.designation = request.form.get("designation", f.designation)
+            f.stream = request.form.get("stream", f.stream)
+            f.max_hours = int(request.form.get("max_hours", f.max_hours))
+            f.is_active = ("is_active" in request.form)
+            db.session.commit()
+            flash(f"Updated {f.name} ({f.initials}).", "success")
+
+        elif action == "add_duty":
+            fid = int(request.form.get("faculty_id"))
+            day_order = int(request.form.get("day_order"))
+            hour_slot = int(request.form.get("hour_slot"))
+            label = request.form.get("label", "").strip()
+            ay = request.form.get("academic_year", "2026-27")
+            sem_type = request.form.get("semester_type", "EVEN")
+            if label:
+                db.session.add(FacultyExternalDuty(
+                    faculty_id=fid, academic_year=ay, semester_type=sem_type,
+                    day_order=day_order, hour_slot=hour_slot, label=label
+                ))
+                db.session.commit()
+                flash("Cross-department duty blocked on faculty calendar.", "success")
+
+        elif action == "delete_duty":
+            did = int(request.form.get("duty_id"))
+            duty = FacultyExternalDuty.query.get_or_404(did)
+            db.session.delete(duty)
+            db.session.commit()
+            flash("Removed external duty.", "info")
+
+        return redirect(url_for("faculty"))
+
+    staff = Faculty.query.order_by(Faculty.is_active.desc(), Faculty.id).all()
+    duties = FacultyExternalDuty.query.order_by(
+        FacultyExternalDuty.faculty_id, FacultyExternalDuty.day_order, FacultyExternalDuty.hour_slot
+    ).all()
+    return render_template("faculty.html", staff=staff, duties=duties)
+
+
+# -------------------- CLASSES, PRE-LOCK FIXED SLOTS & ALLOCATIONS --------------------
+
+@app.route("/classes", methods=["GET", "POST"])
+@login_required
+def classes_setup():
+    detected_import = None
+
+    if request.method == "POST":
+        action = request.form.get("action")
+
+        if action == "add_class":
+            ay = request.form.get("academic_year", "2026-27").strip()
+            sem_type = request.form.get("semester_type", "EVEN")
+            ptype = request.form.get("program_type", "UG")
+            year_study = int(request.form.get("year_of_study", 1))
+            sem_num = year_study * 2 if sem_type == "EVEN" else year_study * 2 - 1
+            section = request.form.get("section", "D").strip().upper()
+            syl_id = int(request.form.get("syllabus_version_id"))
+            roman = {1: "I", 2: "II", 3: "III"}.get(year_study, str(year_study))
+            display = f"{roman} B.Com CA {section}" if ptype == "UG" else f"{roman} M.Com CA"
+
+            ac = AcademicClass(
+                academic_year=ay, semester_type=sem_type, program_type=ptype,
+                year_of_study=year_study, semester_number=sem_num, section=section,
+                display_name=display, syllabus_version_id=syl_id
+            )
+            db.session.add(ac)
+            db.session.commit()
+            flash(f"Added class '{display}'. Lock fixed slots and assign faculty below.", "success")
+            return redirect(url_for("classes_setup", class_id=ac.id))
+
+        elif action == "delete_class":
+            cid = int(request.form.get("class_id"))
+            ac = AcademicClass.query.get_or_404(cid)
+            TimetableSlot.query.filter_by(class_id=cid).delete()
+            db.session.delete(ac)
+            db.session.commit()
+            flash(f"Removed class '{ac.display_name}'.", "info")
+            return redirect(url_for("classes_setup"))
+
+        elif action == "save_fixed_slots":
+            cid = int(request.form.get("class_id"))
+            ac = AcademicClass.query.get_or_404(cid)
+            apply_all = ("apply_all_sections" in request.form)
+
+            targets = [ac]
+            if apply_all:
+                targets = AcademicClass.query.filter_by(
+                    academic_year=ac.academic_year,
+                    semester_type=ac.semester_type,
+                    program_type=ac.program_type,
+                    year_of_study=ac.year_of_study,
+                ).all()
+
+            for target in targets:
+                # Preserve existing per-section faculty on sibling sections when copying time slots
+                prev_fac = {
+                    (fs.day_order, fs.hour_slot): fs.faculty_id
+                    for fs in target.fixed_slots if fs.faculty_id
+                }
+                FixedSlot.query.filter_by(class_id=target.id).delete()
+                for d in range(6):
+                    for h in range(1, 6):
+                        val = request.form.get(f"fix_{d}_{h}", "").strip()
+                        if not val:
+                            continue
+                        raw_fid = request.form.get(f"fix_fac_{d}_{h}", "").strip()
+                        if target.id == ac.id:
+                            fac_id = int(raw_fid) if raw_fid else None
+                        else:
+                            # Never duplicate the same teacher across two sections at the exact same slot
+                            fac_id = prev_fac.get((d, h)) if raw_fid else None
+                        stream = "Commerce" if fac_id else "External"
+                        db.session.add(FixedSlot(
+                            class_id=target.id, day_order=d, hour_slot=h,
+                            subject_label=val, faculty_id=fac_id, stream=stream
+                        ))
+            db.session.commit()
+            if apply_all:
+                flash(
+                    f"Copied locked time slots to all {len(targets)} section(s) in Year {ac.year_of_study}. "
+                    "Assign separate department faculty for GE/OE in each section.",
+                    "success",
+                )
+            else:
+                flash(f"Saved locked fixed slots for {ac.display_name}.", "success")
+            return redirect(url_for("classes_setup", class_id=cid))
+
+        elif action == "detect_fixed_pdf":
+            pdf_file = request.files.get("other_dept_pdf")
+            if not pdf_file or not pdf_file.filename.lower().endswith(".pdf"):
+                flash("Please upload a valid timetable PDF from another department.", "danger")
+                return redirect(url_for("classes_setup"))
+            fname = secure_filename(pdf_file.filename)
+            fpath = os.path.join(app.config["UPLOAD_FOLDER"], f"ref_{fname}")
+            pdf_file.save(fpath)
+            try:
+                detected_import = parse_other_dept_timetable_pdf(fpath)
+                detected_import["filename"] = fname
+                flash(
+                    f"Detected {len(detected_import['slots'])} fixed slot(s) "
+                    f"({detected_import['external_count']} external + {detected_import['elective_count']} GE/OE elective) "
+                    f"from {fname}. Review and apply below.",
+                    "info",
+                )
+            except Exception as exc:
+                flash(f"Could not parse timetable PDF: {exc}", "danger")
+
+        elif action == "apply_detected_fixed":
+            target_class_id = int(request.form.get("target_class_id"))
+            apply_all_yr = ("apply_all_year_sections" in request.form)
+            ac = AcademicClass.query.get_or_404(target_class_id)
+            targets = (
+                AcademicClass.query.filter_by(
+                    academic_year=ac.academic_year,
+                    semester_type=ac.semester_type,
+                    program_type=ac.program_type,
+                    year_of_study=ac.year_of_study,
+                ).all()
+                if apply_all_yr else [ac]
+            )
+
+            selected_indices = set(request.form.getlist("include_idx[]"))
+            days = request.form.getlist("imp_day[]")
+            hours = request.form.getlist("imp_hour[]")
+            labels = request.form.getlist("imp_label[]")
+            fac_ids = request.form.getlist("imp_fac[]")
+
+            applied = 0
+            for idx_str in selected_indices:
+                i = int(idx_str)
+                d, h = int(days[i]), int(hours[i])
+                lbl = labels[i].strip()
+                raw_f = fac_ids[i].strip()
+                if not lbl:
+                    continue
+                for target in targets:
+                    existing = FixedSlot.query.filter_by(class_id=target.id, day_order=d, hour_slot=h).first()
+                    fac_id = (int(raw_f) if raw_f else None) if target.id == ac.id else None
+                    if existing:
+                        existing.subject_label = lbl
+                        if fac_id is not None:
+                            existing.faculty_id = fac_id
+                            existing.stream = "Commerce"
+                    else:
+                        db.session.add(FixedSlot(
+                            class_id=target.id, day_order=d, hour_slot=h,
+                            subject_label=lbl, faculty_id=fac_id,
+                            stream="Commerce" if fac_id else "External",
+                        ))
+                applied += 1
+
+            db.session.commit()
+            flash(f"Applied {applied} detected fixed slot(s) to {len(targets)} class(es).", "success")
+            return redirect(url_for("classes_setup", class_id=target_class_id))
+
+        elif action == "add_allocation":
+            cid = int(request.form.get("class_id"))
+            subject_label = request.form.get("subject_label", "").strip()
+            stream = request.form.get("stream", "Commerce")
+            lead_id = int(request.form.get("lead_faculty_id"))
+            assist = request.form.get("assist_faculty_initials", "").strip().upper() or None
+            times = int(request.form.get("times_per_cycle", 1))
+            block_size = int(request.form.get("block_size", 1))
+            is_lab = ("is_lab" in request.form)
+            combined_grp = request.form.get("combined_group", "").strip() or None
+
+            if subject_label:
+                db.session.add(CourseAllocation(
+                    class_id=cid, subject_label=subject_label, stream=stream,
+                    lead_faculty_id=lead_id, assist_faculty_initials=assist,
+                    times_per_cycle=times, block_size=block_size,
+                    is_lab=is_lab, combined_group=combined_grp
+                ))
+                db.session.commit()
+                flash(f"Added allocation for {subject_label}.", "success")
+            return redirect(url_for("classes_setup", class_id=cid))
+
+        elif action == "delete_allocation":
+            aid = int(request.form.get("allocation_id"))
+            alloc = CourseAllocation.query.get_or_404(aid)
+            cid = alloc.class_id
+            db.session.delete(alloc)
+            db.session.commit()
+            flash("Allocation removed.", "info")
+            return redirect(url_for("classes_setup", class_id=cid))
+
+    all_classes = AcademicClass.query.order_by(
+        AcademicClass.program_type.desc(), AcademicClass.year_of_study, AcademicClass.section
+    ).all()
+    selected_id = request.args.get("class_id", type=int) or (all_classes[0].id if all_classes else None)
+    selected_class = AcademicClass.query.get(selected_id) if selected_id else None
+
+    fixed_grid = {}
+    external_checklist = []
+    syllabus_dept_courses = []
+    total_fixed = total_dept = 0
+
+    if selected_class:
+        for fs in selected_class.fixed_slots:
+            fixed_grid[(fs.day_order, fs.hour_slot)] = fs
+        total_fixed = len(selected_class.fixed_slots)
+        total_dept = sum(a.times_per_cycle * a.block_size for a in selected_class.allocations)
+
+        sem_courses = Course.query.filter_by(
+            syllabus_version_id=selected_class.syllabus_version_id,
+            semester=selected_class.semester_number,
+        ).all()
+        placed_counts = defaultdict(int)
+        for fs in fixed_grid.values():
+            placed_counts[fs.subject_label.lower()] += 1
+
+        for c in sem_courses:
+            if (c.is_external or c.course_type in {"EG", "OE"}) and c.hours_per_week > 0:
+                external_checklist.append({
+                    "acronym": c.acronym,
+                    "title": c.title,
+                    "required": c.hours_per_week,
+                    "placed": placed_counts.get(c.acronym.lower(), 0),
+                    "needs_dept_faculty": c.course_type in {"EG", "OE"},
+                })
+            elif not c.is_external and c.hours_per_week > 0:
+                syllabus_dept_courses.append(c)
+
+    return render_template(
+        "classes.html",
+        classes=all_classes,
+        selected_class=selected_class,
+        fixed_grid=fixed_grid,
+        external_checklist=external_checklist,
+        syllabus_dept_courses=syllabus_dept_courses,
+        total_fixed=total_fixed,
+        total_dept=total_dept,
+        detected_import=detected_import,
+        syllabi=SyllabusVersion.query.order_by(SyllabusVersion.revision_year.desc()).all(),
+        faculty_list=Faculty.query.filter_by(is_active=True).order_by(Faculty.initials).all(),
+    )
+# -------------------- AI TIMETABLE GENERATOR & INTERACTIVE VIEWER --------------------
+
+@app.route("/timetable", methods=["GET", "POST"])
+@login_required
+def timetable():
+    if request.method == "POST":
+        action = request.form.get("action")
+        if action == "generate":
+            run_name = request.form.get("run_name", "").strip() or None
+            time_limit = float(request.form.get("time_limit", 15))
+            res = generate_timetable(
+                academic_year="2026-27",
+                semester_type="EVEN",
+                time_limit_sec=time_limit,
+                save_run=True,
+                run_name=run_name,
+            )
+            if res["ok"]:
+                flash(
+                    f"Generated clash-free timetable ({res['status']}) in {res['solve_time_sec']}s. "
+                    f"Max parallel labs used: {res['stats']['max_parallel_labs_used']}.",
+                    "success",
+                )
+                return redirect(url_for("timetable", run_id=res["run_id"]))
+            flash(res["error"], "danger")
+            return redirect(url_for("timetable"))
+
+        elif action == "publish":
+            rid = int(request.form.get("run_id"))
+            TimetableRun.query.update({TimetableRun.is_published: False})
+            run = TimetableRun.query.get_or_404(rid)
+            run.is_published = True
+            db.session.commit()
+            flash(f"Published '{run.name}' as the official department schedule.", "success")
+            return redirect(url_for("timetable", run_id=rid))
+
+    runs = TimetableRun.query.order_by(TimetableRun.created_at.desc()).all()
+    run_id = request.args.get("run_id", type=int) or (runs[0].id if runs else None)
+    current_run = TimetableRun.query.get(run_id) if run_id else None
+
+    all_classes = AcademicClass.query.order_by(
+        AcademicClass.program_type.desc(), AcademicClass.year_of_study, AcademicClass.section
+    ).all()
+    all_faculty = Faculty.query.filter_by(is_active=True).order_by(Faculty.id).all()
+
+    view_mode = request.args.get("mode", "class")  # class | faculty | audit
+    selected_class_id = request.args.get("class_id", type=int) or (all_classes[0].id if all_classes else None)
+    selected_fac = request.args.get("fac") or (all_faculty[0].initials if all_faculty else "VF")
+
+    class_grid = {}
+    faculty_grid = {}
+    clashes = []
+    clash_cells = set()
+    audit = None
+
+    if current_run:
+        clashes, bookings, clash_cells = _detect_run_clashes(current_run)
+        audit = analyze_run_workload(current_run.id)
+
+        for s in current_run.slots:
+            if s.class_id == selected_class_id:
+                has_clash = False
+                if s.faculty_initials:
+                    for ini in [p.strip() for p in s.faculty_initials.split("+") if p.strip()]:
+                        if (ini, s.day_order, s.hour_slot) in clash_cells:
+                            has_clash = True
+                class_grid[(s.day_order, s.hour_slot)] = {"slot": s, "clash": has_clash}
+
+        for (d, h), items in bookings.get(selected_fac, {}).items():
+            faculty_grid[(d, h)] = {
+                "items": items,
+                "clash": (selected_fac, d, h) in clash_cells,
+            }
+
+    return render_template(
+        "timetable.html",
+        runs=runs,
+        current_run=current_run,
+        view_mode=view_mode,
+        classes=all_classes,
+        selected_class_id=selected_class_id,
+        faculty_list=all_faculty,
+        selected_fac=selected_fac,
+        class_grid=class_grid,
+        faculty_grid=faculty_grid,
+        clashes=clashes,
+        audit=audit,
+    )
+
+
+@app.route("/api/timetable/<int:run_id>/swap", methods=["POST"])
+@login_required
+def api_swap_slots(run_id):
+    """Tap-to-swap endpoint for manual HOD adjustments; protects locked external slots."""
+    data = request.get_json(force=True)
+    class_id = int(data["class_id"])
+    d1, h1 = int(data["d1"]), int(data["h1"])
+    d2, h2 = int(data["d2"]), int(data["h2"])
+
+    if (d1, h1) == (d2, h2):
+        return jsonify({"ok": True, "clashes": 0})
+
+    s1 = TimetableSlot.query.filter_by(run_id=run_id, class_id=class_id, day_order=d1, hour_slot=h1).first()
+    s2 = TimetableSlot.query.filter_by(run_id=run_id, class_id=class_id, day_order=d2, hour_slot=h2).first()
+
+    if (s1 and s1.is_fixed) or (s2 and s2.is_fixed):
+        return jsonify({
+            "ok": False,
+            "error": "Locked external department periods (Tamil, English, Maths, etc.) cannot be moved here. Edit them in Classes & Pre-Lock Setup."
+        }), 400
+
+    if s1:
+        s1.day_order, s1.hour_slot = d2, h2
+    if s2:
+        s2.day_order, s2.hour_slot = d1, h1
+
+    db.session.commit()
+    run = TimetableRun.query.get_or_404(run_id)
+    clashes, _, _ = _detect_run_clashes(run)
+    return jsonify({"ok": True, "clashes": len(clashes)})
+
+
+# -------------------- EXPORTS (PDF & EXCEL) --------------------
+
+@app.route("/export/pdf/<int:run_id>")
+@login_required
+def export_pdf(run_id):
+    run = TimetableRun.query.get_or_404(run_id)
+    pdf_buf = export_run_pdf(run_id)
+    fname = f"SJC_CCA_Timetable_{run.academic_year}_{run.semester_type}.pdf"
+    return send_file(pdf_buf, as_attachment=True, download_name=fname, mimetype="application/pdf")
+
+
+@app.route("/export/excel/<int:run_id>")
+@login_required
+def export_excel(run_id):
+    run = TimetableRun.query.get_or_404(run_id)
+    xls_buf = export_run_excel(run_id)
+    fname = f"SJC_CCA_Timetable_{run.academic_year}_{run.semester_type}.xlsx"
+    return send_file(
+        xls_buf,
+        as_attachment=True,
+        download_name=fname,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+
+
+# -------------------- WORKLOAD & SECTION-EXPANSION PREDICTOR --------------------
+
+@app.route("/predictor", methods=["GET", "POST"])
+@login_required
+def predictor():
+    ug_syllabi = SyllabusVersion.query.filter_by(program_type="UG").order_by(SyllabusVersion.revision_year.desc()).all()
+    pg_syllabi = SyllabusVersion.query.filter_by(program_type="PG").order_by(SyllabusVersion.revision_year.desc()).all()
+
+    default_ug_latest = ug_syllabi[0].id if ug_syllabi else None
+    default_ug_2023 = next((s.id for s in ug_syllabi if s.revision_year == 2023), default_ug_latest)
+    default_pg_latest = pg_syllabi[0].id if pg_syllabi else None
+
+    params = {
+        "semester_type": request.values.get("semester_type", "EVEN"),
+        "ug1": int(request.values.get("ug1", 4)),
+        "ug2": int(request.values.get("ug2", 3)),
+        "ug3": int(request.values.get("ug3", 3)),
+        "pg1": int(request.values.get("pg1", 1)),
+        "pg2": int(request.values.get("pg2", 1)),
+        "syl_ug1": int(request.values.get("syl_ug1", default_ug_latest or 0)) or None,
+        "syl_ug2": int(request.values.get("syl_ug2", default_ug_latest or 0)) or None,
+        "syl_ug3": int(request.values.get("syl_ug3", default_ug_2023 or 0)) or None,
+        "syl_pg1": int(request.values.get("syl_pg1", default_pg_latest or 0)) or None,
+        "syl_pg2": int(request.values.get("syl_pg2", default_pg_latest or 0)) or None,
+        "hybrid_pct": int(request.values.get("hybrid_pct", 50)),
+        "include_bca": request.values.get("include_bca", "1") == "1",
+        "new_intake": int(request.values.get("new_intake", 4)),
+    }
+
+    result = forecast_staffing(
+        semester_type=params["semester_type"],
+        ug_sections={1: params["ug1"], 2: params["ug2"], 3: params["ug3"]},
+        pg_sections={1: params["pg1"], 2: params["pg2"]},
+        ug_syllabus_by_year={1: params["syl_ug1"], 2: params["syl_ug2"], 3: params["syl_ug3"]},
+        pg_syllabus_by_year={1: params["syl_pg1"], 2: params["syl_pg2"]},
+        hybrid_commerce_ratio=params["hybrid_pct"] / 100.0,
+        include_bca_duties=params["include_bca"],
+    )
+
+    rollout = forecast_multi_year_rollout(
+        start_year=2026,
+        current_ug_sections={1: 3, 2: 3, 3: 2},
+        new_intake_sections=params["new_intake"],
+        pg_sections={1: params["pg1"], 2: params["pg2"]},
+        semester_type=params["semester_type"],
+        hybrid_commerce_ratio=params["hybrid_pct"] / 100.0,
+    )
+
+    return render_template(
+        "predictor.html",
+        params=params,
+        result=result,
+        rollout=rollout,
+        ug_syllabi=ug_syllabi,
+        pg_syllabi=pg_syllabi,
+    )
+
+
+# -------------------- DEPARTMENT SETTINGS --------------------
+
+@app.route("/settings", methods=["GET", "POST"])
+@login_required
+def settings():
+    s = DepartmentSetting.query.first()
+    if request.method == "POST":
+        s.college_name = request.form.get("college_name", s.college_name).strip()
+        s.department_name = request.form.get("department_name", s.department_name).strip()
+        s.shift_label = request.form.get("shift_label", s.shift_label).strip()
+        s.computer_lab_rooms = int(request.form.get("computer_lab_rooms", s.computer_lab_rooms))
+        s.hod_max_hours = int(request.form.get("hod_max_hours", s.hod_max_hours))
+        s.assoc_prof_max_hours = int(request.form.get("assoc_prof_max_hours", s.assoc_prof_max_hours))
+        s.asst_prof_max_hours = int(request.form.get("asst_prof_max_hours", s.asst_prof_max_hours))
+        s.new_hire_norm_hours = int(request.form.get("new_hire_norm_hours", s.new_hire_norm_hours))
+        db.session.commit()
+        flash("Department settings saved.", "success")
+        return redirect(url_for("settings"))
+    return render_template("settings.html", settings=s)
+
+
+if __name__ == "__main__":
+    with app.app_context():
+        db.create_all()
+        init_defaults()
+    app.run(debug=True)

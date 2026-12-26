@@ -1,0 +1,449 @@
+{% extends "base.html" %}
+{% block title %}AI Timetable Generator{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+        <h3 class="fw-bold mb-1" style="color: var(--navy);">AI Timetable Generator &amp; Viewer</h3>
+        <div class="text-muted small">
+            OR-Tools CP-SAT constraint solver &middot; Zero clashes, continuous co-taught labs, HoD load protection
+            &amp; locked external/GE/OE slots.
+        </div>
+    </div>
+
+    <!-- Generate New Schedule Form -->
+    <form method="POST" class="d-flex flex-wrap align-items-center gap-2 bg-white p-2 px-3 rounded-4 border shadow-sm">
+        <input type="hidden" name="action" value="generate">
+        <input type="text" name="run_name" class="form-control form-control-sm" style="width: 190px;"
+            placeholder="Version name (optional)">
+        <select name="time_limit" class="form-select form-select-sm" style="width: auto;" title="Solver time limit">
+            <option value="10">10s Fast</option>
+            <option value="15" selected>15s Balanced</option>
+            <option value="30">30s Deep Opt.</option>
+        </select>
+        <button type="submit" class="btn btn-navy btn-sm px-3" id="genBtn">
+            <i class="bi bi-cpu me-1"></i>Generate Timetable
+        </button>
+    </form>
+</div>
+
+{% if current_run %}
+<!-- Run Control Bar -->
+<div class="card-soft p-3 mb-4">
+    <div class="row g-3 align-items-center">
+        <!-- Run Switcher -->
+        <div class="col-lg-5 d-flex flex-wrap align-items-center gap-2">
+            <form method="GET" class="d-flex align-items-center gap-2 flex-grow-1">
+                <input type="hidden" name="mode" value="{{ view_mode }}">
+                <input type="hidden" name="class_id" value="{{ selected_class_id or '' }}">
+                <input type="hidden" name="fac" value="{{ selected_fac }}">
+                <label class="small fw-semibold text-muted text-nowrap">Snapshot:</label>
+                <select name="run_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                    {% for r in runs %}
+                    <option value="{{ r.id }}" {% if r.id==current_run.id %}selected{% endif %}>
+                        #{{ r.id }} · {{ r.name }} ({{ r.solver_status }}){% if r.is_published %} ★ Official{% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+
+        <!-- Mode Tabs -->
+        <div class="col-lg-4 text-lg-center">
+            <div class="btn-group btn-group-sm" role="group">
+                <a href="{{ url_for('timetable', run_id=current_run.id, mode='class', class_id=selected_class_id) }}"
+                    class="btn {% if view_mode == 'class' %}btn-navy{% else %}btn-outline-secondary{% endif %}">
+                    <i class="bi bi-grid-3x3 me-1"></i>Class View
+                </a>
+                <a href="{{ url_for('timetable', run_id=current_run.id, mode='faculty', fac=selected_fac) }}"
+                    class="btn {% if view_mode == 'faculty' %}btn-navy{% else %}btn-outline-secondary{% endif %}">
+                    <i class="bi bi-person-badge me-1"></i>Faculty View
+                </a>
+                <a href="{{ url_for('timetable', run_id=current_run.id, mode='audit') }}"
+                    class="btn {% if view_mode == 'audit' %}btn-navy{% else %}btn-outline-secondary{% endif %}">
+                    <i class="bi bi-shield-check me-1"></i>Clash &amp; Audit
+                    {% if clashes|length > 0 %}
+                    <span class="badge bg-danger ms-1">{{ clashes|length }}</span>
+                    {% endif %}
+                </a>
+            </div>
+        </div>
+
+        <!-- Export & Publish Actions -->
+        <div class="col-lg-3 d-flex justify-content-lg-end flex-wrap gap-2">
+            <a href="{{ url_for('export_pdf', run_id=current_run.id) }}"
+                class="btn btn-sm btn-outline-primary rounded-pill">
+                <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+            </a>
+            <a href="{{ url_for('export_excel', run_id=current_run.id) }}"
+                class="btn btn-sm btn-outline-success rounded-pill">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel
+            </a>
+            {% if not current_run.is_published %}
+            <form method="POST" class="d-inline">
+                <input type="hidden" name="action" value="publish">
+                <input type="hidden" name="run_id" value="{{ current_run.id }}">
+                <button type="submit" class="btn btn-sm btn-success rounded-pill px-3">
+                    <i class="bi bi-check2-all me-1"></i>Publish
+                </button>
+            </form>
+            {% else %}
+            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2">
+                <i class="bi bi-patch-check-fill me-1"></i>Official
+            </span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Live Clash Alert Banner -->
+<div id="swapAlert"></div>
+{% if clashes %}
+<div class="alert alert-danger rounded-3 shadow-sm">
+    <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>{{ clashes|length }} Faculty Clash(es)
+        Detected</div>
+    <ul class="mb-0 small">
+        {% for cl in clashes %}
+        <li><strong>{{ cl.faculty }}</strong> at <strong>{{ cl.slot }}</strong>: {{ cl.detail }}</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<!-- ==================== CLASS VIEW ==================== -->
+{% if view_mode == 'class' %}
+<div class="card-soft p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <form method="GET" class="d-flex align-items-center gap-2">
+            <input type="hidden" name="run_id" value="{{ current_run.id }}">
+            <input type="hidden" name="mode" value="class">
+            <label class="fw-bold small text-muted">Select Class:</label>
+            <select name="class_id" class="form-select form-select-sm" style="min-width: 220px;"
+                onchange="this.form.submit()">
+                {% for c in classes %}
+                <option value="{{ c.id }}" {% if c.id==selected_class_id %}selected{% endif %}>
+                    {{ c.display_name }} (Sem {{ c.semester_number }})
+                </option>
+                {% endfor %}
+            </select>
+        </form>
+
+        <div class="d-flex flex-wrap align-items-center gap-2 small">
+            <span class="badge rounded-pill px-2 py-1"
+                style="background: var(--fix-bg); color: #475569; border: 1px solid #cbd5e1;">
+                <i class="bi bi-lock-fill me-1"></i>External Fixed
+            </span>
+            <span
+                class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2 py-1">
+                <i class="bi bi-lock-fill me-1"></i>Dept GE / OE
+            </span>
+            <span class="badge rounded-pill px-2 py-1"
+                style="background: var(--lab-bg); color: #0369a1; border: 1px solid var(--lab-border);">
+                Practical Lab
+            </span>
+            <span class="text-muted ms-2"><i class="bi bi-hand-index-thumb me-1"></i>Tap two unlocked cells to
+                swap</span>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered tt-table" id="classGridTable" data-run-id="{{ current_run.id }}"
+            data-class-id="{{ selected_class_id }}">
+            <thead>
+                <tr>
+                    <th class="day-col">DAY</th>
+                    <th>HOUR 1</th>
+                    <th>HOUR 2</th>
+                    <th>HOUR 3</th>
+                    <th>HOUR 4</th>
+                    <th>HOUR 5</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in range(6) %}
+                <tr>
+                    <th class="day-col">{{ day_labels[d] }}</th>
+                    {% for h in [1,2,3,4,5] %}
+                    {% set cell = class_grid.get((d, h)) %}
+                    {% set slot = cell.slot if cell else None %}
+                    {% set is_clash = cell.clash if cell else False %}
+                    {% set is_locked = slot.is_fixed if slot else False %}
+                    <td class="
+                {% if is_clash %}tt-cell-clash
+                {% elif slot and slot.is_fixed and slot.faculty_initials %}bg-warning-subtle
+                {% elif slot and slot.is_fixed %}tt-cell-fixed
+                {% elif slot and slot.is_lab %}tt-cell-lab
+                {% endif %}
+                {% if not is_locked %}tt-cell-swappable{% endif %}" data-day="{{ d }}" data-hour="{{ h }}"
+                        data-fixed="{{ '1' if is_locked else '0' }}">
+                        {% if slot %}
+                        <div class="fw-bold small lh-sm">
+                            {% if slot.is_fixed %}<i class="bi bi-lock-fill text-muted me-1"
+                                style="font-size: 0.7rem;"></i>{% endif %}
+                            {{ slot.subject_label }}
+                        </div>
+                        {% if slot.faculty_initials %}
+                        <div class="small text-muted mt-1">{{ slot.faculty_initials.replace('+', ' / ') }}</div>
+                        {% endif %}
+                        {% else %}
+                        <span class="text-muted small">—</span>
+                        {% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Staff Legend -->
+    <div class="mt-3 pt-3 border-top small text-muted">
+        <strong>Staff Initials:</strong>
+        {% for f in faculty_list %}
+        <span class="me-2"><strong>{{ f.initials }}</strong>: {{ f.name }}</span>{% if not loop.last %}&middot; {% endif
+        %}
+        {% endfor %}
+    </div>
+</div>
+
+<!-- ==================== FACULTY VIEW ==================== -->
+{% elif view_mode == 'faculty' %}
+<div class="card-soft p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <form method="GET" class="d-flex align-items-center gap-2">
+            <input type="hidden" name="run_id" value="{{ current_run.id }}">
+            <input type="hidden" name="mode" value="faculty">
+            <label class="fw-bold small text-muted">Select Faculty:</label>
+            <select name="fac" class="form-select form-select-sm" style="min-width: 280px;"
+                onchange="this.form.submit()">
+                {% for f in faculty_list %}
+                <option value="{{ f.initials }}" {% if f.initials==selected_fac %}selected{% endif %}>
+                    {{ f.initials }} — {{ f.name }} ({{ f.designation }})
+                </option>
+                {% endfor %}
+            </select>
+        </form>
+
+        {% if audit %}
+        {% for r in audit.faculty_rows if r.initials == selected_fac %}
+        <div class="d-flex flex-wrap gap-2">
+            <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2">
+                Total: {{ r.total_hours }} / {{ r.max_hours }} hrs
+            </span>
+            <span class="badge badge-stream-{{ r.stream|lower }} rounded-pill px-3 py-2">
+                Stream: {{ r.stream }}
+            </span>
+            <span
+                class="badge {% if r.status == 'Overloaded' %}bg-danger{% else %}bg-success{% endif %} rounded-pill px-3 py-2">
+                {{ r.status }}
+            </span>
+        </div>
+        {% endfor %}
+        {% endif %}
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered tt-table">
+            <thead>
+                <tr>
+                    <th class="day-col">DAY</th>
+                    <th>HOUR 1</th>
+                    <th>HOUR 2</th>
+                    <th>HOUR 3</th>
+                    <th>HOUR 4</th>
+                    <th>HOUR 5</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in range(6) %}
+                <tr>
+                    <th class="day-col">{{ day_labels[d] }}</th>
+                    {% for h in [1,2,3,4,5] %}
+                    {% set fcell = faculty_grid.get((d, h)) %}
+                    {% if fcell %}
+                    <td
+                        class="{% if fcell.clash %}tt-cell-clash{% elif fcell['items'][0].is_bca %}bg-warning-subtle{% elif fcell['items'][0].is_lab %}tt-cell-lab{% endif %}">
+                        {% for item in fcell['items'] %}
+                        <div class="fw-bold small lh-sm">{{ item.subject }}</div>
+                        <div class="small text-muted">{{ item.class_name }}</div>
+                        {% endfor %}
+                    </td>
+                    {% else %}
+                    <td class="text-muted small">—</td>
+                    {% endif %}
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ==================== CLASH & WORKLOAD AUDIT VIEW ==================== -->
+{% elif view_mode == 'audit' %}
+<div class="card-soft p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <h5 class="fw-bold mb-0">Workload &amp; Clash Verification Audit</h5>
+            <div class="small text-muted">
+                {% if clashes|length == 0 %}
+                <span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Zero faculty clashes
+                    across all 30 periods.</span>
+                {% else %}
+                <span class="text-danger fw-semibold">{{ clashes|length }} clash(es) require manual swap or
+                    re-generation.</span>
+                {% endif %}
+            </div>
+        </div>
+        {% if audit %}
+        <div class="d-flex flex-wrap gap-2 small">
+            <span class="badge badge-stream-commerce rounded-pill px-3 py-2">Commerce: {{ audit.dept_totals.Commerce }}
+                hrs</span>
+            <span class="badge badge-stream-computer rounded-pill px-3 py-2">Computer: {{ audit.dept_totals.Computer }}
+                hrs</span>
+            <span class="badge badge-stream-hybrid rounded-pill px-3 py-2">Hybrid: {{ audit.dept_totals.Hybrid }}
+                hrs</span>
+            <span class="badge bg-secondary-subtle text-dark rounded-pill px-3 py-2">BCA Duties: {{
+                audit.dept_totals.BCA }} hrs</span>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if audit %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Faculty</th>
+                    <th>Designation</th>
+                    <th>Stream</th>
+                    <th class="text-center">Comm.</th>
+                    <th class="text-center">Comp.</th>
+                    <th class="text-center">Hybrid</th>
+                    <th class="text-center">BCA</th>
+                    <th class="text-center">Lab (L/A)</th>
+                    <th class="text-center">Daily Spread (A–F)</th>
+                    <th class="text-center">Total / Cap</th>
+                    <th class="text-center">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in audit.faculty_rows %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('timetable', run_id=current_run.id, mode='faculty', fac=r.initials) }}"
+                            class="text-decoration-none fw-bold text-primary">{{ r.initials }}</a>
+                        <span class="small text-muted ms-1">{{ r.name }}</span>
+                    </td>
+                    <td class="small">{{ r.designation }}</td>
+                    <td><span class="badge rounded-pill badge-stream-{{ r.stream|lower }}">{{ r.stream }}</span></td>
+                    <td class="text-center">{{ r.commerce_hours }}</td>
+                    <td class="text-center">{{ r.computer_hours }}</td>
+                    <td class="text-center">{{ r.hybrid_hours }}</td>
+                    <td class="text-center">{{ r.bca_hours }}</td>
+                    <td class="text-center small text-muted">{{ r.lab_lead_hours }} / {{ r.lab_assist_hours }}</td>
+                    <td class="text-center small font-monospace">{{ r.daily_counts|join(' · ') }}</td>
+                    <td class="text-center fw-bold">{{ r.total_hours }} / {{ r.max_hours }}</td>
+                    <td class="text-center">
+                        {% if r.status == 'Overloaded' %}
+                        <span class="badge bg-danger-subtle text-danger rounded-pill">+{{ r.overload_hours }}
+                            Over</span>
+                        {% elif r.status == 'Underutilized' %}
+                        <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill">Light</span>
+                        {% else %}
+                        <span class="badge bg-success-subtle text-success rounded-pill">Balanced</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+{% else %}
+<div class="card-soft p-5 text-center">
+    <i class="bi bi-cpu fs-1 text-primary d-block mb-2"></i>
+    <h5 class="fw-bold">No Timetable Generated Yet</h5>
+    <p class="text-muted small mb-0">Click <strong>Generate Timetable</strong> above to run the Google OR-Tools CP-SAT
+        engine.</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Show spinner while CP-SAT is solving
+    document.getElementById('genBtn')?.closest('form')?.addEventListener('submit', function () {
+        const btn = document.getElementById('genBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Solving...';
+    });
+
+    // Tap-to-swap manual editor on Class View
+    const gridTable = document.getElementById('classGridTable');
+    if (gridTable) {
+        const runId = gridTable.dataset.runId;
+        const classId = parseInt(gridTable.dataset.classId, 10);
+        let selectedCell = null;
+
+        const showAlert = (msg, type = 'warning') => {
+            document.getElementById('swapAlert').innerHTML =
+                `<div class="alert alert-${type} alert-dismissible fade show rounded-3 small shadow-sm" role="alert">
+          ${msg}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>`;
+        };
+
+        gridTable.querySelectorAll('td[data-day]').forEach(td => {
+            td.addEventListener('click', async () => {
+                if (td.dataset.fixed === '1') {
+                    showAlert('Locked periods (External subjects or GE / OE fixed slots) cannot be moved here. Edit them in Classes & Pre-Lock Setup.');
+                    return;
+                }
+
+                if (!selectedCell) {
+                    selectedCell = td;
+                    td.classList.add('tt-cell-selected');
+                    return;
+                }
+
+                if (selectedCell === td) {
+                    td.classList.remove('tt-cell-selected');
+                    selectedCell = null;
+                    return;
+                }
+
+                const payload = {
+                    class_id: classId,
+                    d1: parseInt(selectedCell.dataset.day, 10),
+                    h1: parseInt(selectedCell.dataset.hour, 10),
+                    d2: parseInt(td.dataset.day, 10),
+                    h2: parseInt(td.dataset.hour, 10),
+                };
+
+                selectedCell.classList.remove('tt-cell-selected');
+                selectedCell = null;
+
+                try {
+                    const resp = await fetch(`/api/timetable/${runId}/swap`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload),
+                    });
+                    const data = await resp.json();
+                    if (!resp.ok || !data.ok) {
+                        showAlert(data.error || 'Swap failed.', 'danger');
+                        return;
+                    }
+                    window.location.reload();
+                } catch (err) {
+                    showAlert('Network error while swapping cells.', 'danger');
+                }
+            });
+        });
+    }
+</script>
+{% endblock %}`

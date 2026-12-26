@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}Syllabi & PDF Parser{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-1" style="color: var(--navy);">LOCF Syllabus Manager</h3>
+        <div class="text-muted small">Upload biennial syllabus PDFs (2023, 2025, 2027) to auto-extract subjects,
+            acronyms, and Commerce/Computer streams.</div>
+    </div>
+</div>
+
+<!-- Upload PDF Card -->
+<div class="card-soft p-4 mb-4">
+    <h5 class="fw-bold mb-3"><i class="bi bi-file-earmark-arrow-up text-primary me-2"></i>Upload New LOCF Syllabus PDF
+    </h5>
+    <form method="POST" enctype="multipart/form-data" class="row g-3 align-items-end">
+        <input type="hidden" name="action" value="upload_pdf">
+        <div class="col-md-8">
+            <label class="form-label fw-semibold small">Select St. Joseph's LOCF Syllabus PDF (UG or PG)</label>
+            <input type="file" name="syllabus_pdf" accept=".pdf" class="form-control" required>
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-navy w-100">
+                <i class="bi bi-magic me-1"></i>Parse PDF &amp; Generate Acronyms
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Parsed Preview Review Table (only shown right after PDF upload) -->
+{% if parsed_preview %}
+<div class="card-soft p-4 mb-4 border-primary">
+    <form method="POST">
+        <input type="hidden" name="action" value="save_parsed">
+        <input type="hidden" name="source_pdf" value="{{ parsed_preview.source_pdf }}">
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+                <h5 class="fw-bold mb-0 text-primary">Review Extracted Courses ({{ parsed_preview.courses|length }})
+                </h5>
+                <div class="small text-muted">Edit any acronym, hours, or stream classification before saving to the
+                    database.</div>
+            </div>
+            <button type="submit" class="btn btn-navy">
+                <i class="bi bi-save me-1"></i>Save Syllabus Version
+            </button>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold">Syllabus Version Name</label>
+                <input type="text" name="syllabus_name" class="form-control" value="{{ parsed_preview.suggested_name }}"
+                    required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Program Type</label>
+                <select name="program_type" class="form-select">
+                    <option value="UG" {% if parsed_preview.program_type=='UG' %}selected{% endif %}>UG (B.Com CA)
+                    </option>
+                    <option value="PG" {% if parsed_preview.program_type=='PG' %}selected{% endif %}>PG (M.Com CA)
+                    </option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Revision Year</label>
+                <input type="number" name="revision_year" class="form-control"
+                    value="{{ parsed_preview.revision_year }}" min="2020" max="2040" required>
+            </div>
+        </div>
+
+        <div class="table-responsive" style="max-height: 460px; overflow-y: auto;">
+            <table class="table table-sm align-middle">
+                <thead class="table-light sticky-top">
+                    <tr>
+                        <th style="width: 65px;">Sem</th>
+                        <th style="width: 130px;">Code</th>
+                        <th>Course Title</th>
+                        <th style="width: 120px;">Acronym</th>
+                        <th style="width: 75px;">Type</th>
+                        <th style="width: 75px;">Hrs</th>
+                        <th style="width: 75px;">Cr</th>
+                        <th style="width: 125px;">Stream</th>
+                        <th style="width: 105px;">Mode</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in parsed_preview.courses %}
+                    <tr>
+                        <td><input type="number" name="semester[]" class="form-control form-control-sm"
+                                value="{{ c.semester }}" min="1" max="6"></td>
+                        <td><input type="text" name="course_code[]" class="form-control form-control-sm"
+                                value="{{ c.course_code }}"></td>
+                        <td><input type="text" name="title[]" class="form-control form-control-sm"
+                                value="{{ c.title }}"></td>
+                        <td><input type="text" name="acronym[]" class="form-control form-control-sm fw-semibold"
+                                value="{{ c.acronym }}"></td>
+                        <td><input type="text" name="course_type[]" class="form-control form-control-sm"
+                                value="{{ c.course_type }}"></td>
+                        <td><input type="number" name="hours_per_week[]" class="form-control form-control-sm"
+                                value="{{ c.hours_per_week }}" min="0" max="10"></td>
+                        <td><input type="number" name="credits[]" class="form-control form-control-sm"
+                                value="{{ c.credits }}" min="0" max="10"></td>
+                        <td>
+                            <select name="stream[]" class="form-select form-select-sm">
+                                {% for st in ['Commerce', 'Computer', 'Hybrid', 'External'] %}
+                                <option value="{{ st }}" {% if c.stream==st %}selected{% endif %}>{{ st }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td>
+                            <select name="is_lab[]" class="form-select form-select-sm">
+                                <option value="0" {% if not c.is_lab %}selected{% endif %}>Theory</option>
+                                <option value="1" {% if c.is_lab %}selected{% endif %}>Lab</option>
+                            </select>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </form>
+</div>
+{% endif %}
+
+<!-- Saved Syllabi & Course Editor -->
+<div class="row g-4">
+    <div class="col-lg-3">
+        <div class="card-soft p-3">
+            <h6 class="fw-bold text-muted text-uppercase small px-2 mb-3">Saved Versions</h6>
+            <div class="list-group list-group-flush">
+                {% for sv in syllabi %}
+                <div class="list-group-item px-2 py-2 bg-transparent d-flex justify-content-between align-items-center">
+                    <a href="{{ url_for('syllabi', view_id=sv.id) }}"
+                        class="text-decoration-none flex-grow-1 {% if selected_syllabus and selected_syllabus.id == sv.id %}fw-bold text-primary{% else %}text-dark{% endif %}">
+                        <div>{{ sv.name }}</div>
+                        <div class="small text-muted">{{ sv.program_type }} &middot; Rev {{ sv.revision_year }}</div>
+                    </a>
+                    <form method="POST" onsubmit="return confirm('Delete {{ sv.name }}?');">
+                        <input type="hidden" name="action" value="delete_syllabus">
+                        <input type="hidden" name="syllabus_id" value="{{ sv.id }}">
+                        <button type="submit" class="btn btn-sm btn-link text-danger p-1" title="Delete">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </form>
+                </div>
+                {% else %}
+                <div class="text-muted small px-2">No syllabi saved yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-9">
+        <div class="card-soft p-4">
+            {% if selected_syllabus %}
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold mb-0">{{ selected_syllabus.name }}</h5>
+                    <div class="small text-muted">{{ courses|length }} courses stored &middot; Edit acronyms, weekly
+                        hours, or Commerce/Computer stream tags inline.</div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Sem</th>
+                            <th>Code</th>
+                            <th>Course Title</th>
+                            <th style="width: 120px;">Acronym</th>
+                            <th style="width: 75px;">Hrs</th>
+                            <th style="width: 130px;">Stream</th>
+                            <th class="text-center">Lab</th>
+                            <th class="text-end">Save</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in courses %}
+                        <tr>
+                            <form method="POST">
+                                <input type="hidden" name="action" value="update_course">
+                                <input type="hidden" name="course_id" value="{{ c.id }}">
+                                <td><span class="badge bg-light text-dark border">S{{ c.semester }}</span></td>
+                                <td class="small text-muted">{{ c.course_code }}</td>
+                                <td class="small">{{ c.title }}</td>
+                                <td><input type="text" name="acronym" class="form-control form-control-sm fw-semibold"
+                                        value="{{ c.acronym }}"></td>
+                                <td><input type="number" name="hours_per_week" class="form-control form-control-sm"
+                                        value="{{ c.hours_per_week }}" min="0" max="10"></td>
+                                <td>
+                                    <select name="stream" class="form-select form-select-sm">
+                                        {% for st in ['Commerce', 'Computer', 'Hybrid', 'External'] %}
+                                        <option value="{{ st }}" {% if c.stream==st %}selected{% endif %}>{{ st }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td class="text-center">
+                                    <input type="checkbox" name="is_lab" class="form-check-input" {% if c.is_lab
+                                        %}checked{% endif %}>
+                                </td>
+                                <td class="text-end">
+                                    <button type="submit" class="btn btn-sm btn-soft py-0 px-2">Save</button>
+                                </td>
+                            </form>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5 text-muted">Select or upload a syllabus PDF to inspect courses.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

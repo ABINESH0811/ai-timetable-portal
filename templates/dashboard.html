@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h3 class="fw-bold mb-1" style="color: var(--navy);">{{ dept_settings.department_name }}</h3>
+    <div class="text-muted small">{{ dept_settings.college_name }} &middot; {{ dept_settings.shift_label }}</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('classes_setup') }}" class="btn btn-soft">
+      <i class="bi bi-lock me-1"></i>Pre-Lock Fixed Slots
+    </a>
+    <a href="{{ url_for('timetable') }}" class="btn btn-navy">
+      <i class="bi bi-cpu me-1"></i>Open AI Timetable
+    </a>
+  </div>
+</div>
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Active Classes</div>
+      <div class="kpi-value mt-1">{{ stats.classes }}</div>
+      <div class="small text-muted mt-1">{{ stats.fixed_slots }} pre-locked external slots</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Active Faculty</div>
+      <div class="kpi-value mt-1">{{ stats.faculty }}</div>
+      <div class="small text-muted mt-1">
+        {% if hod %}HoD ({{ hod.initials }}): {{ hod_load }} / {{ hod.max_hours }} hrs{% else %}Configured roster{%
+        endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Commerce Demand</div>
+      <div class="kpi-value mt-1">{{ forecast.commerce.demand_hours }} <span
+          class="fs-6 fw-normal text-muted">hrs</span></div>
+      <div
+        class="small {% if forecast.commerce.additional_faculty_needed > 0 %}text-danger{% else %}text-success{% endif %} mt-1">
+        {% if forecast.commerce.additional_faculty_needed > 0 %}
+        +{{ forecast.commerce.additional_faculty_needed }} Commerce hire(s) projected
+        {% else %}
+        Within current capacity
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Computer Demand</div>
+      <div class="kpi-value mt-1">{{ forecast.computer.demand_hours }} <span
+          class="fs-6 fw-normal text-muted">hrs</span></div>
+      <div
+        class="small {% if forecast.computer.additional_faculty_needed > 0 %}text-danger{% else %}text-success{% endif %} mt-1">
+        {% if forecast.computer.additional_faculty_needed > 0 %}
+        +{{ forecast.computer.additional_faculty_needed }} Computer hire(s) projected
+        {% else %}
+        Within current capacity
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Latest Timetable Workload Snapshot -->
+  <div class="col-lg-8">
+    <div class="card-soft p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h5 class="fw-bold mb-0">Current Faculty Workload Distribution</h5>
+          <div class="small text-muted">
+            {% if latest_run %}
+            Based on <strong>{{ latest_run.name }}</strong> ({{ latest_run.solver_status }})
+            {% else %}
+            No timetable generated yet. Click "Open AI Timetable" to run the solver.
+            {% endif %}
+          </div>
+        </div>
+        {% if latest_run %}
+        <div class="d-flex gap-2">
+          <a href="{{ url_for('export_pdf', run_id=latest_run.id) }}"
+            class="btn btn-sm btn-outline-primary rounded-pill">
+            <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+          </a>
+          <a href="{{ url_for('export_excel', run_id=latest_run.id) }}"
+            class="btn btn-sm btn-outline-success rounded-pill">
+            <i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel
+          </a>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if audit %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Faculty</th>
+              <th>Role / Stream</th>
+              <th class="text-center">Commerce</th>
+              <th class="text-center">Computer</th>
+              <th class="text-center">Hybrid</th>
+              <th class="text-center">BCA</th>
+              <th class="text-center">Total / Cap</th>
+              <th class="text-center">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in audit.faculty_rows %}
+            <tr>
+              <td><strong>{{ r.initials }}</strong> <span class="text-muted small">{{ r.name }}</span></td>
+              <td>
+                <span class="small">{{ r.designation }}</span>
+                <span class="badge rounded-pill badge-stream-{{ r.stream|lower }} ms-1">{{ r.stream }}</span>
+              </td>
+              <td class="text-center">{{ r.commerce_hours }}</td>
+              <td class="text-center">{{ r.computer_hours }}</td>
+              <td class="text-center">{{ r.hybrid_hours }}</td>
+              <td class="text-center">{{ r.bca_hours }}</td>
+              <td class="text-center fw-bold">{{ r.total_hours }} / {{ r.max_hours }}</td>
+              <td class="text-center">
+                {% if r.status == 'Overloaded' %}
+                <span class="badge bg-danger-subtle text-danger rounded-pill">Overloaded</span>
+                {% elif r.status == 'Underutilized' %}
+                <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill">Light</span>
+                {% else %}
+                <span class="badge bg-success-subtle text-success rounded-pill">Balanced</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-5 text-muted">
+        <i class="bi bi-cpu fs-1 d-block mb-2"></i>
+        Generate your first AI timetable to view live workload analytics.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Quick Workflow Guide -->
+  <div class="col-lg-4">
+    <div class="card-soft p-4 h-100">
+      <h5 class="fw-bold mb-3">Coordinator Workflow</h5>
+      <ol class="list-group list-group-numbered list-group-flush small">
+        <li class="list-group-item px-0 bg-transparent">
+          <strong>Upload LOCF Syllabus PDF</strong><br>
+          <span class="text-muted">Auto-extract courses, acronyms, and Commerce/Computer streams for 2025 or
+            2027.</span>
+        </li>
+        <li class="list-group-item px-0 bg-transparent">
+          <strong>Manage Faculty &amp; HoD Caps</strong><br>
+          <span class="text-muted">Set designation hour limits (e.g., HoD 14 hrs) and block external BCA duties.</span>
+        </li>
+        <li class="list-group-item px-0 bg-transparent">
+          <strong>Pre-Lock External Slots</strong><br>
+          <span class="text-muted">Lock Tamil, English, Allied Maths, EVS, HE, and Ethics manually before
+            solving.</span>
+        </li>
+        <li class="list-group-item px-0 bg-transparent">
+          <strong>Generate &amp; Fine-Tune</strong><br>
+          <span class="text-muted">Run OR-Tools CP-SAT, tap-to-swap any department cells, and export PDF/Excel.</span>
+        </li>
+        <li class="list-group-item px-0 bg-transparent">
+          <strong>Forecast 2027 Expansion</strong><br>
+          <span class="text-muted">Simulate adding new UG sections to predict Commerce vs. Computer hiring needs.</span>
+        </li>
+      </ol>
+      <a href="{{ url_for('predictor') }}" class="btn btn-soft w-100 mt-3">
+        <i class="bi bi-graph-up-arrow me-1"></i>Launch Section-Expansion Predictor
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

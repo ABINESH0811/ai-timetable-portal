@@ -1,0 +1,169 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>CA timetable generator</title>
+<meta name="claude:search" content="Timetable generator for the Commerce (Computer Applications) department of St. Joseph's College, Trichy. Staff and students view class and faculty timetables by day order; editors change subject hours, generate clash-free timetables and publish them.">
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--ink:#16213a;--mute:#5d6880;--line:#cdd4e3;--brand:#23408e;--onbrand:#fff;--lab:#e3eefc;--fix:#eef0f4;--bad:#b3261e;--badbg:#fde7e5;--gold:#a87408}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1420;--card:#171e2e;--ink:#e7ecf7;--mute:#9aa6c0;--line:#313b54;--brand:#9db4ff;--onbrand:#0f1420;--lab:#1f2f52;--fix:#1d2436;--bad:#ff9d94;--badbg:#48201f;--gold:#e2b04a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1420;--card:#171e2e;--ink:#e7ecf7;--mute:#9aa6c0;--line:#313b54;--brand:#9db4ff;--onbrand:#0f1420;--lab:#1f2f52;--fix:#1d2436;--bad:#ff9d94;--badbg:#48201f;--gold:#e2b04a;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font:700 22px/1.2 Georgia,serif;margin:0}h2{font-size:16px;margin:18px 0 8px}
+header{border-bottom:3px double var(--brand);padding-bottom:10px;margin-bottom:14px}.mute{color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select,input,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:5px;padding:6px 10px}
+button{cursor:pointer}button.on,button.go{background:var(--brand);color:var(--onbrand);border-color:var(--brand)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card)}
+th,td{border:1px solid var(--line);padding:6px;text-align:center}.tt{min-width:620px;table-layout:fixed}.tt th:first-child{width:52px}
+.tt td{height:54px}.tt td b{display:block}.tt small{color:var(--mute)}
+td.lab{background:var(--lab)}td.fix{background:var(--fix)}td.bad{background:var(--badbg);outline:2px solid var(--bad);outline-offset:-2px}td.sel{outline:3px solid var(--gold);outline-offset:-3px}td.pick{cursor:pointer}
+.msg{padding:8px 12px;border-left:4px solid var(--brand);background:var(--card);margin:8px 0}.msg.bad{border-color:var(--bad);background:var(--badbg)}
+.edit input{width:100%;box-sizing:border-box;min-width:0}.edit td{padding:3px}.fixgrid{min-width:620px}textarea{width:100%;box-sizing:border-box;min-height:120px}
+</style>
+<main>
+<header><h1>St. Joseph's College, Tiruchirappalli</h1><div class="mute">Commerce (Computer Applications) · Shift II timetable · 2026-27</div></header>
+<nav class="bar" id="nav"></nav>
+<div id="actions" class="bar"></div>
+<div id="status" role="status"></div>
+<div id="view"></div>
+</main>
+<script>
+// cell = Subject[:STAFF+STAFF]; rows are day orders A-F, five hours each
+const CLASSES={
+"I B.Com CA A":["Tamil|F.AC:ASR|English|LAB-C:FM+VF|LAB-C:FM+LP","C:FM|F.AC:ASR|EVS|Excel:RJ|Tamil","Excel:RJ|English|EVS|F.AC:ASR|F.AC:JR","Tamil|HE|C:FM|English|F.AC:JR","English|HE|LAB-Excel:RJ+JR|LAB-Excel:RJ+LP|LAB-Excel:RJ+ASR","F.AC:JR|Excel:RJ|C:FM|Tamil|English"],
+"II B.Com CA A":["R:KB|Allied Maths|M.AC:SA|M.AC:SA|Tamil","Tamil|M.AC:SA|English|Allied Maths|ED:NS","LAB-R:KB+VF|LAB-R:KB+SA|English|M.AC:SA|Allied Maths","Religion / Ethics|Tamil|English|R:KB|Allied Maths","Religion / Ethics|Allied Maths|Tamil|M.AC:SA|English","M.AC:SA|Allied Maths|R:KB|ED:NS|English"],
+"III B.Com CA A":["IT:ASR|DSE-4:NM+NS|DSE-3:LP+SV|GE-TQM:KB|Tally:MR","GE-TQM:RJ|IT:JR|DSE-3:LP+SV|Tally LAB:RA+GS|Tally LAB:RA+SV","IT:JR|DSE-4:NM+NS|DSE-3:LP+SV|IT:JR|SEC:NS","IT:ASR|DSE-3:LP+SV|DSE-4:NM+NS|Tally LAB:RA+VF|Tally LAB:RA+FM","DSE-4:NM+NS|DSE-3:LP+SV|Tally:MR|IT:ASR|GE-TQM:KB","GE-TQM:KB|Tally:MR|DSE-4:NM+NS|IT:ASR|SEC:NS"],
+"I B.Com CA B":["Tamil|F.AC:MR|English|Excel:SV|C:RJ","F.AC:MR|C:RJ|EVS|Excel:SV|Tamil","F.AC:NS|English|EVS|LAB-C:RJ+GS|LAB-C:RJ+SA","Tamil|HE|C:RJ|English|F.AC:MR","English|HE|F.AC:NS|Excel:SV|F.AC:MR","LAB-Excel:SV+JP|LAB-Excel:SV+ASR|LAB-Excel:SV+MR|Tamil|English"],
+"II B.Com CA B":["R:FM|Allied Maths|English|M.AC:LP|Tamil","Tamil|R:FM|English|Allied Maths|M.AC:LP","M.AC:LP|ED:SV|English|M.AC:LP|Allied Maths","Religion / Ethics|Tamil|English|M.AC:LP|Allied Maths","Religion / Ethics|Allied Maths|Tamil|LAB-R:FM+MR|LAB-R:FM+NM","R:FM|Allied Maths|M.AC:LP|ED:NM|English"],
+"III B.Com CA B":["Tally:SA|DSE-4:NM+NS|DSE-3:LP+SV|GE-TQM:JR|IT:VF","GE-TQM:GS|IT:JP|DSE-3:LP+SV|Tally LAB:SA+JR|Tally LAB:SA+JP","IT:JP|DSE-4:NM+NS|DSE-3:LP+SV|IT:VF|SEC:MR","IT:JP|DSE-3:LP+SV|DSE-4:NM+NS|Tally LAB:SA+JR|Tally LAB:SA+GS","DSE-4:NM+NS|DSE-3:LP+SV|Tally:SA|IT:VF|GE-TQM:JR","GE-TQM:GS|Tally:SA|DSE-4:NM+NS|IT:VF|SEC:MR"],
+"I B.Com CA C":["Tamil|F.AC:GS|English|LAB-Excel:NS+JP|LAB-Excel:NS+KB","LAB-C:KB+SV|LAB-C:KB+NS|EVS|LAB-Excel:NS+NM|Tamil","F.AC:GS|English|EVS|Excel:NS|F.AC:GS","Tamil|HE|F.AC:GS|English|C:KB","English|HE|C:KB|Excel:NS|F.AC:GS","Excel:NS|C:KB|F.AC:GS|Tamil|English"],
+"II B.Com CA C":["M.AC:GS|Allied Maths|R:KB|English|Tamil","Tamil|M.AC:GS|English|Allied Maths|R:KB","ED:MR|M.AC:RA|LAB-R:KB+GS|LAB-R:KB+RA|Allied Maths","Religion / Ethics|Tamil|English|M.AC:GS|Allied Maths","Religion / Ethics|Allied Maths|Tamil|M.AC:GS|English","ED:LP|Allied Maths|M.AC:RA|R:KB|English"],
+"I M.Com CA":["Soft Skill:RA|Soft Skill:RA|Cost Acc.:VF|Mgr. Skills:RA|OR:SV","OE:LP|Mgr. Skills:RA|Python:FM|Cost Acc.:JP|OR:NM","OE:RA|Cost Acc.:VF|LAB-Python:FM+JP|LAB-Python:FM+JP|LAB-Python:FM+NM","Soft Skill:NM|Soft Skill:NM|Mgr. Skills:RA|Cost Acc.:JP|OR:SV","OE:LP|Python:FM|Cost Acc.:JP|OR:NM|Mgr. Skills:SA","OE:RA|OR:NM|Cost Acc.:JP|Python:FM|Mgr. Skills:SA"],
+"II M.Com CA":["Project:JP|Bus. Tax:JP|AI:NM|Project:ASR|Tally:ASR","Project:JR|Project:VF|AI:GS|Tally:ASR|Bus. Tax:VF","Tally LAB:ASR+NM|Tally LAB:ASR+LP|Res. Meth.:JR|AI:NM|Bus. Tax:VF","Res. Meth.:JR|Project:FM|Bus. Tax:VF|Tally LAB:ASR+SV|Tally LAB:ASR+LP","Bus. Tax:JP|Tally:ASR|SPSS LAB:RA+VF|SPSS LAB:RA+JR|SPSS LAB:RA+SV","Tally:ASR|Bus. Tax:JP|Res. Meth.:JR|Project:RA|AI:GS"]};
+const STAFF={VF:"Dr. F.X. Virgin Fraga",JP:"Dr. D. John Prabakaran",JR:"Dr. J. Rajees",NM:"Dr. N. Maheswari",ASR:"Dr. J. Arputha Sahaya Raj",FM:"Dr. B. Fathimamary",RA:"Dr. R. Arul",SA:"Dr. S. Arumugam",LP:"Dr. H. Lakshmi Priya",SV:"Dr. Sarlin Venotha",GS:"Dr. George Stephen",NS:"Ms. N. Sumithra",RJ:"Mr. J. Renish",MR:"Ms. M. Ressmitha",KB:"Mr. Balasubramanian"};
+// BCA duties that appear only on the faculty pages (slot: label)
+const EXTRA={RJ:{A2:"BCA Theory (BCA A)",B3:"BCA Lab (BCA A)",D4:"BCA Theory (BCA A)",D5:"BCA Lab (BCA A)",F3:"BCA Theory (BCA A)"},SA:{B3:"BCA Lab (BCA A)"},JP:{D5:"BCA Lab (BCA A)",E5:"BCA Lab (BCA A)"},MR:{A1:"BCA Lab (BCA B)",B3:"BCA Lab (BCA B)",D2:"BCA Theory (BCA B)",E1:"BCA Theory (BCA B)",F1:"BCA Lab (BCA B)",F4:"BCA Theory (BCA B)"},JR:{A1:"BCA Lab (BCA B)",B3:"BCA Lab (BCA B)"},NM:{F1:"BCA Lab (BCA B)"}};
+
+// build the editable model and the original grid from the college data
+function fromCollege(){
+ const classes={},grid={},busy={};
+ for(const[c,rows]of Object.entries(CLASSES)){
+  const cells=rows.flatMap(r=>r.split('|')).map(x=>{const[s,t]=x.split(':');return t?{s,t}:{s,t:'',f:1}});
+  grid[c]=cells;const fixed=cells.map(x=>x.f?x.s:''),map={},lessons=[];
+  for(let d=0;d<6;d++)for(let h=0;h<5;){const x=cells[d*5+h];if(x.f){h++;continue}let n=1;
+   if(/lab|soft skill/i.test(x.s))while(h+n<5&&cells[d*5+h+n].s===x.s)n++;
+   const sts=cells.slice(d*5+h,d*5+h+n).map(y=>y.t),staff=new Set(sts).size===1?sts[0]:sts.join(', ');
+   const k=x.s+'|'+staff+'|'+n;if(map[k])map[k].times++;else lessons.push(map[k]={s:x.s,staff,times:1,len:n});h+=n}
+  classes[c]={fixed,lessons};
+ }
+ for(const[p,m]of Object.entries(EXTRA)){busy[p]=Array(30).fill('');for(const[k,l]of Object.entries(m))busy[p]['ABCDEF'.indexOf(k[0])*5+ +k[1]-1]=l}
+ return{model:{classes,busy,staff:{...STAFF}},grid,note:'College timetable 2026-27'};
+}
+
+const SOLVER = "// ejection-chain timetable solver: place each lesson, evicting the cheapest blockers\nfunction solve(M,maxIt){\n const names=Object.keys(M.classes),DAYS=6,H=5,units=[],pool={};\n names.forEach(c=>M.classes[c].lessons.forEach(l=>{for(let n=0;n\u003cl.times;n++){\n  const list=l.staff.split(',').map(x=>x.trim()).filter(Boolean);\n  const st=Array.from({length:l.len},(_,i)=>list[Math.min(i,list.length-1)]||'');\n  const part={c,s:l.s,st},key=l.s+'|'+l.staff.replace(/\\s/g,'')+'|'+l.len;\n  // identical subject+staff in several classes = taught together (electives)\n  const u=/^DSE/i.test(l.s)&&(pool[key]||[]).find(u=>!u.parts.some(p=>p.c===c)&&u.parts.length\u003cnames.length&&!u.taken[c]);\n  if(u)u.parts.push(part);else{const nu={id:units.length,len:l.len,parts:[part],taken:{}};units.push(nu);(pool[key]=pool[key]||[]).push(nu)}\n }}));\n units.forEach(u=>u.staffAt=Array.from({length:u.len},(_,i)=>[...new Set(u.parts.flatMap(p=>p.st[i].split('+').map(x=>x.trim()).filter(Boolean)))]));\n const occ={},tocc={},at=[],kick=units.map(()=>0),tabu=units.map(()=>-1);\n const cellsFree=c=>M.classes[c].fixed.map(f=>f?'F':null);\n names.forEach(c=>occ[c]=cellsFree(c));\n const T=p=>tocc[p]||(tocc[p]=Array.from({length:30},(_,i)=>M.busy[p]&&M.busy[p][i]?'F':null));\n function set(u,s,v){for(let i=0;i\u003cu.len;i++){u.parts.forEach(p=>occ[p.c][s+i]=v);u.staffAt[i].forEach(t=>T(t)[s+i]=v)}}\n const queue=units.map(u=>u.id);let it=0;\n while(queue.length&&it++\u003cmaxIt){\n  let qi=0,bw=-1;queue.forEach((id,k)=>{const u=units[id],w=u.len*10+u.parts.length*8+u.staffAt.flat().length+Math.random()*4;if(w>bw){bw=w;qi=k}});\n  const u=units[queue.splice(qi,1)[0]];let best=null,bc=1e9;\n  for(let d=0;d\u003cDAYS;d++)for(let h=0;h+u.len\u003c=H;h++){const s=d*H+h,hit=new Set();let bad=false;\n   for(let i=0;i\u003cu.len&&!bad;i++){const xs=u.parts.map(p=>occ[p.c][s+i]).concat(u.staffAt[i].map(t=>T(t)[s+i]));for(const x of xs){if(x==='F'){bad=true;break}if(x!==null)hit.add(x)}}\n   if(bad)continue;\n   let cost=Math.random()*1.5;hit.forEach(x=>cost+=4+units[x].len*3+Math.min(kick[x],40)*.6+(tabu[x]>it?6:0));\n   if(u.len===1){const p=u.parts[0];let same=0;for(let k=d*H;k\u003cd*H+H;k++){const x=occ[p.c][k];if(typeof x==='number'&&units[x].parts.some(q=>q.c===p.c&&q.s===p.s))same++}if(same>=1)cost+=same>1?3:.8}\n   if(cost\u003cbc){bc=cost;best={s,hit}}}\n  if(!best)return{ok:false,why:u.parts[0].c+': no period can ever take '+u.parts[0].s+' (its staff or the class is blocked by fixed periods)'};\n  best.hit.forEach(x=>{set(units[x],at[x],null);kick[x]++;at[x]=undefined;queue.push(x)});\n  set(u,best.s,u.id);at[u.id]=best.s;tabu[u.id]=it+8;\n }\n if(queue.length)return{ok:false,left:queue.length,why:queue.length+' lessons could not be placed. Likely too tight: '+[...new Set(queue.map(i=>units[i].parts[0].c+' '+units[i].parts[0].s))].slice(0,4).join(', ')};\n const grid={};names.forEach(c=>grid[c]=M.classes[c].fixed.map(f=>f?{s:f,t:'',f:1}:null));\n units.forEach(u=>u.parts.forEach(p=>{for(let i=0;i\u003cu.len;i++)grid[p.c][at[u.id]+i]={s:p.s,t:p.st[i]}}));\n return{ok:true,grid,iterations:it};\n}\n";
+eval(SOLVER);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let S=fromCollege(), tab='class', cls=Object.keys(S.model.classes)[0], fac='VF', sel=null, dirty=false;
+let db=null, downloads=null, canEdit=!window.claude, msg='', bad=false;
+const DRAFT='cca-tt-draft';
+const store=v=>{try{v?localStorage.setItem(DRAFT,JSON.stringify(v)):localStorage.removeItem(DRAFT)}catch(e){}};
+const load=()=>{try{const v=JSON.parse(localStorage.getItem(DRAFT));return v&&v.model&&v.grid?v:null}catch(e){return null}};
+if(!window.claude){const d=load();if(d){S=d;dirty=true}}
+const names=()=>Object.keys(S.model.classes);
+const ppl=t=>t?t.split('+').map(x=>x.trim()).filter(Boolean):[];
+const who=p=>S.model.staff[p]||p;
+function say(t,b){msg=t;bad=!!b;$('status').innerHTML=t?'<div class="msg'+(b?' bad':'')+'">'+esc(t)+'</div>':''}
+function changed(){dirty=true;store(S)}
+// every staff member's bookings per period
+function bookings(){const m={};for(const c of names())(S.grid[c]||[]).forEach((x,i)=>{if(x&&x.t)for(const p of ppl(x.t))((m[p]||(m[p]=[])) [i]||(m[p][i]=[])).push({c,s:x.s})});
+ for(const[p,a]of Object.entries(S.model.busy))a.forEach((l,i)=>{if(l)((m[p]||(m[p]=[]))[i]||(m[p][i]=[])).push({c:'',s:l})});return m}
+const isClash=l=>l&&l.length>1&&!l.every(x=>/^DSE/i.test(x.s)&&x.s===l[0].s);
+function clashes(){const out=[];for(const[p,a]of Object.entries(bookings()))a.forEach((l,i)=>{if(isClash(l))out.push({p,i,text:who(p)+' · Day '+'ABCDEF'[i/5|0]+', hour '+(i%5+1)+': '+l.map(x=>x.s+(x.c?' ('+x.c+')':'')).join(' and ')})});return out}
+function table(cell){let h='<div class="scroll"><table class="tt"><tr><th>Day</th>'+[1,2,3,4,5].map(n=>'<th>Hour '+n+'</th>').join('')+'</tr>';
+ for(let d=0;d<6;d++){h+='<tr><th>'+'ABCDEF'[d]+'</th>';for(let k=0;k<5;k++)h+=cell(d*5+k);h+='</tr>'}return h+'</table></div>'}
+const options=(list,cur,label)=>list.map(v=>'<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(label?label(v):v)+'</option>').join('');
+function render(){
+ if(!names().includes(cls))cls=names()[0]; if(!S.model.staff[fac])fac=Object.keys(S.model.staff)[0];
+ if(!canEdit&&tab==='setup')tab='class';
+ const tabs=[['class','Class (students)'],['fac','Faculty'],...(canEdit?[['setup','Set up and generate']]:[]),['check','Clash check']];
+ $('nav').innerHTML=tabs.map(([k,v])=>'<button data-tab="'+k+'" class="'+(k===tab?'on':'')+'">'+v+'</button>').join('');
+ let a='';
+ if(tab==='class')a+='<label>Class <select id="cls">'+options(names(),cls)+'</select></label>';
+ if(tab==='fac')a+='<label>Faculty <select id="fac">'+options(Object.keys(S.model.staff),fac,who)+'</select></label>';
+ if(tab==='class'||tab==='fac')a+='<button data-act="csv">Download CSV</button>';
+ if(canEdit){a+='<button class="go" data-act="gen">Generate new timetable</button>';if(db)a+='<button data-act="pub">Publish to everyone</button>';a+='<button data-act="reset">Restore college original</button>'}
+ $('actions').innerHTML=a;
+ const bk=bookings();let v='<p class="mute">Showing: '+esc(S.note)+(dirty?' · unpublished changes, visible only to you':'')+'</p>';
+ if(tab==='class'){const g=S.grid[cls]||[];
+  v+=table(i=>{const x=g[i];const k=!x?'':[x.f?'fix':'',/lab/i.test(x.s)?'lab':'',ppl(x.t).some(p=>isClash(bk[p]?.[i]))?'bad':'',sel===i?'sel':'',canEdit?'pick':''].join(' ');
+   return '<td class="'+k+'" data-cell="'+i+'"'+(canEdit?' tabindex="0"':'')+'>'+(x?'<b>'+esc(x.s)+'</b><small>'+esc(ppl(x.t).join(' / '))+'</small>':'')+'</td>'});
+  const used=[...new Set(g.flatMap(x=>x?ppl(x.t):[]))];
+  v+='<p class="mute">'+used.map(p=>esc(p+' = '+who(p))).join(' · ')+'</p>';
+  if(canEdit)v+='<p class="mute">To move a period by hand, tap it and then tap another period. Clashes turn red.</p>'}
+ if(tab==='fac'){const a=bk[fac]||[];
+  v+=table(i=>{const l=a[i];if(!l)return'<td class="mute">–</td>';return'<td class="'+(isClash(l)?'bad':/lab/i.test(l[0].s)?'lab':'')+'">'+l.map(x=>'<b>'+esc(x.s)+'</b><small>'+esc(x.c)+'</small>').join('')+'</td>'});
+  v+='<p><b>'+a.filter(Boolean).length+'</b> periods per six-day cycle for '+esc(who(fac))+'.</p>'}
+ if(tab==='check'){const c=clashes();v+=c.length?'<div class="msg bad"><b>'+c.length+' clashes</b><br>'+c.map(x=>esc(x.text)).join('<br>')+'</div>':'<div class="msg">No faculty member is booked twice in any period.</div>';
+  const load=Object.keys(S.model.staff).map(p=>[p,(bk[p]||[]).filter(Boolean).length]).sort((a,b)=>b[1]-a[1]);
+  v+='<h2>Workload (periods per cycle)</h2><div class="scroll"><table>'+load.map(([p,n])=>'<tr><td>'+esc(who(p))+'</td><td>'+n+' of 30</td></tr>').join('')+'</table></div>'}
+ if(tab==='setup'){const C=S.model.classes[cls];const need=C.lessons.reduce((n,l)=>n+l.times*l.len,0),fx=C.fixed.filter(Boolean).length;
+  v+='<div class="bar"><label>Class <select id="cls">'+options(names(),cls)+'</select></label><button data-act="addclass">Add a class</button><button data-act="delclass">Remove this class</button></div>'
+  +'<div class="msg'+(need+fx>30?' bad':'')+'">'+need+' department periods + '+fx+' fixed periods = '+(need+fx)+' of 30</div>'
+  +'<h2>Department subjects</h2><p class="mute">Staff: initials. Use + for two people in one period (FM+VF). For labs, separate each hour with a comma (FM+VF, FM+LP).</p><div class="scroll"><table class="edit" style="min-width:520px"><tr><th>Subject</th><th>Staff</th><th>Times per cycle</th><th>Hours together</th><th></th></tr>'
+  +C.lessons.map((l,n)=>'<tr>'+['s','staff','times','len'].map(f=>'<td><input aria-label="'+f+'" id="l'+n+f+'" data-l="'+n+'" data-f="'+f+'" value="'+esc(l[f])+'"'+(f==='times'||f==='len'?' type="number" min="1" max="'+(f==='len'?5:30)+'"':'')+'></td>').join('')+'<td><button data-del="'+n+'">Remove</button></td></tr>').join('')
+  +'</table></div><button data-act="addlesson">Add a subject</button>'
+  +'<h2>Fixed periods</h2><p class="mute">Languages, allied papers and other periods set by other departments. The generator never moves these. Leave a box empty to free it.</p><div class="scroll"><table class="edit fixgrid">'
+  +[0,1,2,3,4,5].map(d=>'<tr><th>'+'ABCDEF'[d]+'</th>'+[0,1,2,3,4].map(h=>'<td><input aria-label="Day '+'ABCDEF'[d]+' hour '+(h+1)+'" id="x'+(d*5+h)+'" data-fix="'+(d*5+h)+'" value="'+esc(C.fixed[d*5+h])+'"></td>').join('')+'</tr>').join('')+'</table></div>'
+  +'<h2>Faculty</h2><p class="mute">One per line: INITIALS = Name</p><textarea id="staff" aria-label="Faculty list">'+esc(Object.entries(S.model.staff).map(([k,n])=>k+' = '+n).join('\n'))+'</textarea>'
+  +'<h2>Other duties (BCA and so on)</h2><p class="mute">One per line: INITIALS, day and hour, duty. Example: RJ A2 BCA Theory</p><textarea id="busy" aria-label="Other duties">'+esc(Object.entries(S.model.busy).flatMap(([p,a])=>a.map((l,i)=>l?p+' '+'ABCDEF'[i/5|0]+(i%5+1)+' '+l:null).filter(Boolean)).join('\n'))+'</textarea>'}
+ $('view').innerHTML=v;say(msg,bad)}
+function validate(){const M=S.model,load={};
+ for(const[c,C]of Object.entries(M.classes)){let n=C.fixed.filter(Boolean).length;
+  for(const l of C.lessons){if(!l.s.trim()||!l.staff.trim())return c+': every subject needs a name and staff initials.';
+   if(!(l.times>=1&&l.len>=1&&l.len<=5))return c+': check the numbers for '+l.s+'.';
+   for(const p of l.staff.split(/[,+]/).map(x=>x.trim()))if(!M.staff[p])return c+': "'+p+'" is not in the faculty list.';n+=l.times*l.len}
+  if(n>30)return c+' needs '+n+' periods but a cycle has only 30.'}
+}
+function generate(){const e=validate();if(e)return say(e,1);say('Generating…');
+ setTimeout(()=>{let r;for(let n=0;n<4;n++){r=solve(S.model,150000);if(r.ok)break}
+  if(!r.ok)return say(r.why+'. Your current timetable is unchanged.',1);
+  S.grid=r.grid;S.note='Generated '+new Date().toLocaleDateString('en-IN');sel=null;changed();msg='New clash-free timetable ready.'+(db?' Check it, then publish.':'');bad=false;render()},30)}
+async function csv(){const q=x=>'"'+String(x).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';const bk=bookings();
+ const title=tab==='fac'?who(fac):cls;const cell=i=>tab==='fac'?(bk[fac]?.[i]||[]).map(x=>x.s+' '+x.c).join('; '):((g=>g?g.s+(g.t?' ('+ppl(g.t).join('/')+')':''):'')(S.grid[cls]?.[i]));
+ const data=[[title,'Hour 1','Hour 2','Hour 3','Hour 4','Hour 5'],...[0,1,2,3,4,5].map(d=>['Day '+'ABCDEF'[d],...[0,1,2,3,4].map(h=>cell(d*5+h))])].map(r=>r.map(q).join(',')).join('\n');
+ const filename=title.replace(/[^\w ]/g,'')+' timetable.csv';
+ try{if(downloads)await downloads.save({filename,data});else if(!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click()}else say('Downloads are not available in this view.',1)}catch(e){say('The file was not saved.',1)}}
+let armed='';
+const confirmTap=k=>{if(armed===k){armed='';return true}armed=k;say('Press the same button again to confirm.');return false};
+async function act(a){
+ if(a==='gen')generate();
+ if(a==='csv')csv();
+ if(a==='reset'&&confirmTap('reset')){S=fromCollege();sel=null;dirty=!!db;store(db?S:null);msg='College original restored.'+(db?' Publish to share it.':'');bad=false;render()}
+ if(a==='pub'){const c=clashes();if(c.length&&!confirmTap('pub'))return say('This timetable has '+c.length+' clashes. Press Publish again to publish it anyway.',1);
+  try{await db.doc('tt/current').set({json:JSON.stringify(S)});dirty=false;store(null);msg='Published.';bad=false;render()}catch(e){say('Publishing failed. Only the owner or an editor can publish.',1)}}
+ if(a==='addlesson'){S.model.classes[cls].lessons.push({s:'',staff:'',times:1,len:1});changed();render()}
+ if(a==='addclass'){let n=1;while(S.model.classes['New class '+n])n++;cls='New class '+n;S.model.classes[cls]={fixed:Array(30).fill(''),lessons:[]};S.grid[cls]=Array(30).fill(null);changed();render()}
+ if(a==='delclass'&&names().length>1&&confirmTap('del'+cls)){delete S.model.classes[cls];delete S.grid[cls];changed();msg='';render()}}
+function swap(i){if(!canEdit)return;if(sel===null){sel=i}else{const g=S.grid[cls];[g[sel],g[i]]=[g[i],g[sel]];const f=S.model.classes[cls].fixed;g.forEach((x,k)=>f[k]=x&&x.f?x.s:'');if(sel!==i){S.note='Edited by hand';changed()}sel=null}render()}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-tab],[data-act],[data-cell],[data-del]');if(!t)return;const d=t.dataset;
+ if(d.tab){tab=d.tab;sel=null;msg='';render()}else if(d.act)act(d.act);else if(d.cell)swap(+d.cell);else if(d.del){S.model.classes[cls].lessons.splice(+d.del,1);changed();render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.cell)swap(+e.target.dataset.cell)});
+// edits are stored as they are typed; no redraw, so focus stays put
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset,C=S.model.classes[cls];
+ if(d.l!==undefined){C.lessons[d.l][d.f]=d.f==='times'||d.f==='len'?+t.value:t.value;changed()}
+ else if(d.fix!==undefined){C.fixed[d.fix]=t.value.trim();const g=S.grid[cls];if(t.value.trim())g[d.fix]={s:t.value.trim(),t:'',f:1};else if(g[d.fix]?.f)g[d.fix]=null;changed()}
+ else if(t.id==='staff'){const o={};t.value.split('\n').forEach(l=>{const[k,...n]=l.split('=');if(/^\w+$/.test(k.trim()))o[k.trim()]=n.join('=').trim()||k.trim()});S.model.staff=o;changed()}
+ else if(t.id==='busy'){const o={};t.value.split('\n').forEach(l=>{const m=l.trim().match(/^(\w+)\s+([A-F])([1-5])\s+(.+)$/i);if(m){(o[m[1]]||(o[m[1]]=Array(30).fill('')))['ABCDEF'.indexOf(m[2].toUpperCase())*5+ +m[3]-1]=m[4]}});S.model.busy=o;changed()}});
+document.addEventListener('change',e=>{if(e.target.id==='cls'){cls=e.target.value;sel=null;msg='';render()}else if(e.target.id==='fac'){fac=e.target.value;render()}else if(e.target.dataset.l!==undefined||e.target.dataset.fix!==undefined)render()});
+render();
+(async()=>{if(!window.claude)return;
+ downloads=await claude.use('downloads');const user=await claude.use('user');db=await claude.use('db');
+ canEdit=(await user?.canEdit())??false;
+ if(canEdit){const d=load();if(d){S=d;dirty=true}}
+ render();
+ if(db)db.doc('tt/current').onSnapshot(s=>{if(dirty||!s.exists)return;try{const v=JSON.parse(s.data().json);if(v.model&&v.grid){S=v;render()}}catch(e){}},()=>say('Could not load the published timetable. Showing the college original.',1));
+})();
+</script>
+
+</body></html>
