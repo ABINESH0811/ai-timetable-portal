@@ -159,13 +159,21 @@ def _solve_once(classes, groups, faculty_list, external_duties, settings, max_la
     fac_slot_vars = defaultdict(list)           # (initials, d, h) -> [vars]
     lab_slot_vars = defaultdict(list)           # (d, h) -> [vars]
     class_subj_day_vars = defaultdict(list)     # (class_id, subject_label, d) -> [vars]
+    penalties = []
 
     for g_idx, g in enumerate(groups):
         L = g["block_size"]
         valid_starts = []
+        candidate_hours = list(range(H - L + 1))
 
         for d in range(D):
-            for h in range(H - L + 1):
+            fixed_in_4_5 = any(
+                (d, hh) in class_fixed[ac.id]
+                for ac, _ in g["allocs"]
+                for hh in (3, 4)
+            )
+
+            for h in candidate_hours:
                 # Skip any start where a class fixed slot or faculty external duty blocks the block
                 blocked = False
                 for offset in range(L):
@@ -182,6 +190,19 @@ def _solve_once(classes, groups, faculty_list, external_duties, settings, max_la
                 var = model.NewBoolVar(f"x_{g_idx}_{d}_{h}")
                 x[(g_idx, d, h)] = var
                 valid_starts.append(var)
+
+                # Break-aware lab slot priority (0-indexed: 0=Hr1, 1=Hr2, 2=Hr3, [BREAK], 3=Hr4, 4=Hr5)
+                # 2-hr labs: Hr 4-5 (0) > Hr 1-2 (40 if other dept in 4-5, else 120) > Hr 2-3 (400) > Hr 3-4 (2000 emergency)
+                if g["is_lab"] and H == 5 and L == 2:
+                    if h == 0:
+                        penalties.append(var * (40 if fixed_in_4_5 else 120))
+                    elif h == 1:
+                        penalties.append(var * 400)
+                    elif h == 2:
+                        penalties.append(var * 2000)
+                # 3-hr labs: Hr 1-3 (0) or Hr 3-5 (0) > Hr 2-4 (2000 emergency)
+                elif g["is_lab"] and H == 5 and L == 3 and h == 1:
+                    penalties.append(var * 2000)
 
                 for offset in range(L):
                     hh = h + offset
@@ -216,7 +237,6 @@ def _solve_once(classes, groups, faculty_list, external_duties, settings, max_la
                 model.Add(sum(vars_list) <= max_lab_rooms)
 
     # --- Soft Objectives (Quality & Workload Comfort) ---
-    penalties = []
 
     # Soft 1: Spread same subject across different days (penalize >1 hr/day for theory, >block_size for labs)
     for (cid, subj, d), vars_list in class_subj_day_vars.items():
@@ -412,3 +432,15 @@ def generate_timetable(
             "lab_room_limit": settings.computer_lab_rooms,
         },
     }
+
+def _allowed_lab_starts(block_len: int) -> list[int]:
+    """
+    0-indexed hour slots: 0=Hr1, 1=Hr2, 2=Hr3, [BREAK], 3=Hr4, 4=Hr5.
+    - 2-hr labs: Hr 4-5 (start=3) preferred, Hr 1-2 (start=0) fallback.
+    - 3-hr labs: Hr 1-3 (start=0) or Hr 3-5 (start=2) only.
+    """
+    if block_len == 2:
+        return [3, 0]
+    if block_len == 3:
+        return [0, 2]
+    return list(range(5 - block_len + 1))
