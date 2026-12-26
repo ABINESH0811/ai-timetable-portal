@@ -38,9 +38,6 @@ DAY_LABELS = ["A", "B", "C", "D", "E", "F"]
 
 
 def init_defaults():
-    with app.app_context():
-    db.create_all()
-    init_defaults()
     if not AdminUser.query.filter_by(username="admin").first():
         admin = AdminUser(username="admin")
         admin.set_password("admin123")
@@ -48,6 +45,11 @@ def init_defaults():
     if not DepartmentSetting.query.first():
         db.session.add(DepartmentSetting())
     db.session.commit()
+
+
+with app.app_context():
+    db.create_all()
+    init_defaults()
 
 
 def login_required(fn):
