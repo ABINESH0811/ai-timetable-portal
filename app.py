@@ -21,6 +21,10 @@ from services.timetable_importer import parse_other_dept_timetable_pdf
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "sjc-cca-portal-secret-2026")
 
+@app.route("/health")
+def health():
+    return "ok", 200
+
 db_url = os.environ.get("DATABASE_URL", "sqlite:///timetable_portal.db")
 if db_url.startswith("postgres://"):
     db_url = db_url.replace("postgres://", "postgresql+psycopg2://", 1)
