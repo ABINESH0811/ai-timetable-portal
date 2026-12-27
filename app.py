@@ -32,6 +32,13 @@ elif db_url.startswith("postgresql://"):
     db_url = db_url.replace("postgresql://", "postgresql+psycopg2://", 1)
 
 app.config["SQLALCHEMY_DATABASE_URI"] = db_url
+engine_options = {
+    "pool_pre_ping": True,
+    "pool_recycle": 240,
+}
+if db_url.startswith("postgresql"):
+    engine_options["connect_args"] = {"connect_timeout": 15}
+app.config["SQLALCHEMY_ENGINE_OPTIONS"] = engine_options
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 # Prevents dropped-connection errors when Neon wakes from idle
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True, "pool_recycle": 300}
