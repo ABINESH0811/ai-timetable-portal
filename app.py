@@ -336,7 +336,7 @@ def faculty():
             name = request.form.get("name", "").strip()
             designation = request.form.get("designation", "Assistant Professor")
             stream = request.form.get("stream", "Commerce")
-            max_hours = int(request.form.get("max_hours", 14 if designation == "HoD" else 16))
+            max_hours = int(request.form.get("max_hours", 14 if designation == "HoD" else 18))
             if not initials or not name:
                 flash("Initials and Name are required.", "danger")
             elif Faculty.query.filter_by(initials=initials).first():
@@ -849,6 +849,13 @@ def settings():
         s.asst_prof_max_hours = int(request.form.get("asst_prof_max_hours", s.asst_prof_max_hours))
         s.new_hire_norm_hours = int(request.form.get("new_hire_norm_hours", s.new_hire_norm_hours))
         db.session.commit()
+        s.asst_prof_max_hours = int(request.form.get("asst_prof_max_hours", s.asst_prof_max_hours))
+        s.new_hire_norm_hours = int(request.form.get("new_hire_norm_hours", s.new_hire_norm_hours))
+
+        # Sync all existing Assistant Professors with the updated default cap
+        Faculty.query.filter_by(designation="Assistant Professor").update(
+            {"max_hours": s.asst_prof_max_hours}
+        )
         flash("Department settings saved.", "success")
         return redirect(url_for("settings"))
     return render_template("settings.html", settings=s)

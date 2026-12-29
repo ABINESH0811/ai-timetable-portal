@@ -30,8 +30,8 @@ class DepartmentSetting(db.Model):
     computer_lab_rooms = db.Column(db.Integer, default=2)   # Max parallel computer labs per hour
     hod_max_hours = db.Column(db.Integer, default=14)
     assoc_prof_max_hours = db.Column(db.Integer, default=14)
-    asst_prof_max_hours = db.Column(db.Integer, default=16)
-    new_hire_norm_hours = db.Column(db.Integer, default=16)
+    asst_prof_max_hours = db.Column(db.Integer, default=18)
+    new_hire_norm_hours = db.Column(db.Integer, default=18)
 
 
 class SyllabusVersion(db.Model):
@@ -75,7 +75,7 @@ class Faculty(db.Model):
     designation = db.Column(db.String(40), nullable=False, default="Assistant Professor")
     # Roles: "HoD", "Professor", "Associate Professor", "Assistant Professor"
     stream = db.Column(db.String(20), nullable=False, default="Commerce")  # Commerce | Computer | Hybrid
-    max_hours = db.Column(db.Integer, nullable=False, default=16)
+    max_hours = db.Column(db.Integer, nullable=False, default=18)
     is_active = db.Column(db.Boolean, default=True)
 
     external_duties = db.relationship("FacultyExternalDuty", backref="faculty", cascade="all, delete-orphan")

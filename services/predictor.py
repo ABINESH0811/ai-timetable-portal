@@ -172,7 +172,7 @@ def forecast_staffing(
     Commerce and Computer streams given section counts and per-year syllabi.
     """
     settings = DepartmentSetting.query.first()
-    norm_hours = settings.new_hire_norm_hours if settings else 16
+    norm_hours = settings.new_hire_norm_hours if settings else 18
     ug_sections = ug_sections or {1: 3, 2: 3, 3: 2}
     pg_sections = pg_sections or {1: 1, 2: 1}
     ug_syllabus_by_year = ug_syllabus_by_year or {}
