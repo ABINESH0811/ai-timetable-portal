@@ -590,14 +590,19 @@ def classes_setup():
             return redirect(url_for("classes_setup", class_id=cid))
 
         elif action == "save_subject_allotment":
-            aid1 = int(request.form.get("alloc_id_1"))
-            a1 = CourseAllocation.query.get_or_404(aid1)
+            raw_aid1 = (request.form.get("alloc_id_1") or "").strip()
+            raw_fid1 = (request.form.get("lead_faculty_id_1") or "").strip()
+            if not raw_aid1 or not raw_fid1:
+                flash("Missing allotment or Staff 1 selection. Please refresh and try again.", "warning")
+                return redirect(url_for("classes_setup"))
+
+            a1 = CourseAllocation.query.get_or_404(int(raw_aid1))
             cid = a1.class_id
 
-            fid1 = int(request.form.get("lead_faculty_id_1"))
-            t1 = max(1, int(request.form.get("times_1", 1)))
-            raw_fid2 = request.form.get("lead_faculty_id_2", "").strip()
-            t2 = int(request.form.get("times_2") or 0)
+            fid1 = int(raw_fid1)
+            t1 = max(1, int((request.form.get("times_1") or "1").strip() or 1))
+            raw_fid2 = (request.form.get("lead_faculty_id_2") or "").strip()
+            t2 = int((request.form.get("times_2") or "0").strip() or 0)
 
             if raw_fid2 and t2 > 0 and int(raw_fid2) == fid1:
                 flash("Staff 1 and Staff 2 cannot be the same faculty. Combine the hours under Staff 1 instead.", "warning")
@@ -606,7 +611,7 @@ def classes_setup():
             a1.lead_faculty_id = fid1
             a1.times_per_cycle = t1
 
-            raw_aid2 = request.form.get("alloc_id_2", "").strip()
+            raw_aid2 = (request.form.get("alloc_id_2") or "").strip()
             a2 = CourseAllocation.query.get(int(raw_aid2)) if raw_aid2 else None
 
             if raw_fid2 and t2 > 0:
@@ -629,6 +634,10 @@ def classes_setup():
                         is_lab=a1.is_lab, combined_group=cg2,
                     ))
             elif a2:
+                # Clear FK reference in generated timetable slots before deleting in PostgreSQL
+                TimetableSlot.query.filter_by(allocation_id=a2.id).update(
+                    {"allocation_id": None}, synchronize_session=False
+                )
                 db.session.delete(a2)
 
             db.session.commit()
@@ -638,11 +647,14 @@ def classes_setup():
         elif action == "delete_allocation":
             cid = None
             for key in ("allocation_id", "alloc_id_1", "alloc_id_2"):
-                raw_id = request.form.get(key, "").strip()
+                raw_id = (request.form.get(key) or "").strip()
                 if raw_id:
                     alloc = CourseAllocation.query.get(int(raw_id))
                     if alloc:
                         cid = alloc.class_id
+                        TimetableSlot.query.filter_by(allocation_id=alloc.id).update(
+                            {"allocation_id": None}, synchronize_session=False
+                        )
                         db.session.delete(alloc)
             db.session.commit()
             flash("Subject allotment removed.", "info")
