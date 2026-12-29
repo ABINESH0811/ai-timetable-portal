@@ -552,41 +552,131 @@ def classes_setup():
             subject_label = request.form.get("subject_label", "").strip()
             stream = request.form.get("stream", "Commerce")
             lead_id = int(request.form.get("lead_faculty_id"))
-            assist = request.form.get("assist_faculty_initials", "").strip().upper() or None
-            times = max(1, int(request.form.get("times_per_cycle", 1)))
-            block_size = max(1, int(request.form.get("block_size", 1)))
-            is_lab = ("is_lab" in request.form)
+            times = max(1, int((request.form.get("times_per_cycle") or "1").strip() or 1))
+            block_size = max(1, int((request.form.get("block_size") or "1").strip() or 1))
+            is_lab = ("is_lab" in request.form) or (block_size > 1)
             combined_grp = request.form.get("combined_group", "").strip() or None
-
-            raw_second_id = request.form.get("second_faculty_id", "").strip()
-            second_times = int(request.form.get("second_times_per_cycle") or 0)
 
             if not subject_label:
                 flash("Please enter or select a subject name.", "warning")
                 return redirect(url_for("classes_setup", class_id=cid))
 
-            if raw_second_id and second_times > 0 and int(raw_second_id) == lead_id:
-                flash("Staff 1 and Staff 2 must be different faculty members. Combine the hours under Staff 1 instead.", "warning")
-                return redirect(url_for("classes_setup", class_id=cid))
+            if is_lab:
+                # Per-hour lab assistant dropdowns (Hr 1, Hr 2, ...)
+                assist_slots = [x.strip().upper() for x in request.form.getlist("add_assist_slot[]")][:block_size]
+                lead_fac = Faculty.query.get(lead_id)
+                lead_ini = lead_fac.initials.upper() if lead_fac else ""
+                if lead_ini and lead_ini in [x for x in assist_slots if x]:
+                    flash(f"{lead_ini} is already the Lab Lead for all hours. Pick a different assistant or 'None'.", "warning")
+                    return redirect(url_for("classes_setup", class_id=cid))
+                while assist_slots and not assist_slots[-1]:
+                    assist_slots.pop()
+                assist = ",".join(assist_slots) if any(assist_slots) else None
 
-            db.session.add(CourseAllocation(
-                class_id=cid, subject_label=subject_label, stream=stream,
-                lead_faculty_id=lead_id, assist_faculty_initials=assist,
-                times_per_cycle=times, block_size=block_size,
-                is_lab=is_lab, combined_group=combined_grp,
-            ))
-
-            if raw_second_id and second_times > 0:
-                cg2 = f"{combined_grp}#2" if combined_grp else None
                 db.session.add(CourseAllocation(
                     class_id=cid, subject_label=subject_label, stream=stream,
-                    lead_faculty_id=int(raw_second_id), assist_faculty_initials=None,
-                    times_per_cycle=second_times, block_size=block_size,
-                    is_lab=is_lab, combined_group=cg2,
+                    lead_faculty_id=lead_id, assist_faculty_initials=assist,
+                    times_per_cycle=times, block_size=block_size,
+                    is_lab=True, combined_group=combined_grp,
                 ))
+            else:
+                raw_second_id = (request.form.get("second_faculty_id") or "").strip()
+                second_times = int((request.form.get("second_times_per_cycle") or "0").strip() or 0)
+
+                if raw_second_id and second_times > 0 and int(raw_second_id) == lead_id:
+                    flash("Staff 1 and Staff 2 must be different faculty members. Combine the hours under Staff 1 instead.", "warning")
+                    return redirect(url_for("classes_setup", class_id=cid))
+
+                db.session.add(CourseAllocation(
+                    class_id=cid, subject_label=subject_label, stream=stream,
+                    lead_faculty_id=lead_id, assist_faculty_initials=None,
+                    times_per_cycle=times, block_size=1,
+                    is_lab=False, combined_group=combined_grp,
+                ))
+
+                if raw_second_id and second_times > 0:
+                    cg2 = f"{combined_grp}#2" if combined_grp else None
+                    db.session.add(CourseAllocation(
+                        class_id=cid, subject_label=subject_label, stream=stream,
+                        lead_faculty_id=int(raw_second_id), assist_faculty_initials=None,
+                        times_per_cycle=second_times, block_size=1,
+                        is_lab=False, combined_group=cg2,
+                    ))
 
             db.session.commit()
             flash(f"Saved staff allotment for {subject_label}.", "success")
+            return redirect(url_for("classes_setup", class_id=cid))
+
+        elif action == "save_subject_allotment":
+            raw_aid1 = (request.form.get("alloc_id_1") or "").strip()
+            raw_fid1 = (request.form.get("lead_faculty_id_1") or "").strip()
+            if not raw_aid1 or not raw_fid1:
+                flash("Missing allotment or Staff 1 selection. Please refresh and try again.", "warning")
+                return redirect(url_for("classes_setup"))
+
+            a1 = CourseAllocation.query.get_or_404(int(raw_aid1))
+            cid = a1.class_id
+
+            fid1 = int(raw_fid1)
+            t1 = max(1, int((request.form.get("times_1") or "1").strip() or 1))
+
+            if a1.is_lab or a1.block_size > 1:
+                # Lab row: update Lead, number of blocks, and per-hour Assistant dropdowns
+                assist_slots = [x.strip().upper() for x in request.form.getlist("assist_slot[]")][:max(1, a1.block_size)]
+                lead_fac = Faculty.query.get(fid1)
+                lead_ini = lead_fac.initials.upper() if lead_fac else ""
+                if lead_ini and lead_ini in [x for x in assist_slots if x]:
+                    flash(f"{lead_ini} is already the Lab Lead for all hours. Pick a different assistant or 'None'.", "warning")
+                    return redirect(url_for("classes_setup", class_id=cid))
+
+                while assist_slots and not assist_slots[-1]:
+                    assist_slots.pop()
+
+                a1.lead_faculty_id = fid1
+                a1.times_per_cycle = t1
+                a1.assist_faculty_initials = ",".join(assist_slots) if any(assist_slots) else None
+            else:
+                # Theory row: update Staff 1 + optional Staff 2 split
+                raw_fid2 = (request.form.get("lead_faculty_id_2") or "").strip()
+                t2 = int((request.form.get("times_2") or "0").strip() or 0)
+
+                if raw_fid2 and t2 > 0 and int(raw_fid2) == fid1:
+                    flash("Staff 1 and Staff 2 cannot be the same faculty. Combine the hours under Staff 1 instead.", "warning")
+                    return redirect(url_for("classes_setup", class_id=cid))
+
+                a1.lead_faculty_id = fid1
+                a1.times_per_cycle = t1
+
+                raw_aid2 = (request.form.get("alloc_id_2") or "").strip()
+                a2 = CourseAllocation.query.get(int(raw_aid2)) if raw_aid2 else None
+
+                if raw_fid2 and t2 > 0:
+                    base_cg = (a1.combined_group or "").split("#")[0] or None
+                    cg2 = f"{base_cg}#2" if base_cg else None
+                    if a2:
+                        a2.lead_faculty_id = int(raw_fid2)
+                        a2.times_per_cycle = t2
+                        a2.subject_label = a1.subject_label
+                        a2.stream = a1.stream
+                        a2.block_size = a1.block_size
+                        a2.is_lab = a1.is_lab
+                        a2.combined_group = cg2
+                    else:
+                        db.session.add(CourseAllocation(
+                            class_id=a1.class_id, course_id=a1.course_id,
+                            subject_label=a1.subject_label, stream=a1.stream,
+                            lead_faculty_id=int(raw_fid2), assist_faculty_initials=None,
+                            times_per_cycle=t2, block_size=a1.block_size,
+                            is_lab=a1.is_lab, combined_group=cg2,
+                        ))
+                elif a2:
+                    TimetableSlot.query.filter_by(allocation_id=a2.id).update(
+                        {"allocation_id": None}, synchronize_session=False
+                    )
+                    db.session.delete(a2)
+
+            db.session.commit()
+            flash(f"Updated staff allotment for {a1.subject_label}.", "success")
             return redirect(url_for("classes_setup", class_id=cid))
 
         elif action == "save_subject_allotment":
@@ -714,14 +804,29 @@ def classes_setup():
             elif not c.is_external and c.hours_per_week > 0:
                 syllabus_dept_courses.append(c)
 
-        # Pair up to 2 staff rows per subject for clean 1-row editing
-        grouped = {}
+        # Build display rows: labs get per-hour assist slots; theory pairs up to 2 staff
+        theory_grouped = {}
         for a in sorted(selected_class.allocations, key=lambda r: (r.subject_label.lower(), r.id)):
-            base_cg = (a.combined_group or "").split("#")[0]
-            key = (a.subject_label.strip().lower(), a.block_size, bool(a.is_lab), base_cg)
-            grouped.setdefault(key, []).append(a)
+            if a.is_lab or a.block_size > 1:
+                raw_assists = [x.strip().upper() for x in (a.assist_faculty_initials or "").split(",")]
+                assist_slots = [raw_assists[j] if j < len(raw_assists) else "" for j in range(max(1, a.block_size))]
+                subject_allotments.append({
+                    "a1": a,
+                    "a2": None,
+                    "subject_label": a.subject_label,
+                    "stream": a.stream,
+                    "block_size": a.block_size,
+                    "is_lab": True,
+                    "assist_slots": assist_slots,
+                    "combined_group": (a.combined_group or "").split("#")[0],
+                    "total_hours": a.times_per_cycle * a.block_size,
+                })
+            else:
+                base_cg = (a.combined_group or "").split("#")[0]
+                key = (a.subject_label.strip().lower(), base_cg)
+                theory_grouped.setdefault(key, []).append(a)
 
-        for rows in grouped.values():
+        for rows in theory_grouped.values():
             for i in range(0, len(rows), 2):
                 pair = rows[i:i + 2]
                 a1 = pair[0]
@@ -731,11 +836,14 @@ def classes_setup():
                     "a2": a2,
                     "subject_label": a1.subject_label,
                     "stream": a1.stream,
-                    "block_size": a1.block_size,
-                    "is_lab": a1.is_lab,
+                    "block_size": 1,
+                    "is_lab": False,
+                    "assist_slots": [],
                     "combined_group": (a1.combined_group or "").split("#")[0],
-                    "total_hours": (a1.times_per_cycle * a1.block_size) + (a2.times_per_cycle * a2.block_size if a2 else 0),
+                    "total_hours": a1.times_per_cycle + (a2.times_per_cycle if a2 else 0),
                 })
+
+        subject_allotments.sort(key=lambda x: (x["is_lab"], x["subject_label"].lower(), x["a1"].id))
 
     return render_template(
         "classes.html",

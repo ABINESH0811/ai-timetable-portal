@@ -296,7 +296,7 @@
             </form>
         </div>
 
-        <!-- Step 2: Manual Subject-to-Staff Allotment (Up to 2 Staff per Subject) -->
+        <!-- Step 2: Manual Subject-to-Staff Allotment (Theory Split + Lab Per-Hour Assist) -->
         <div class="card-soft p-4">
             <div class="d-flex flex-wrap justify-content-between align-items-center mb-1 gap-2">
                 <h5 class="fw-bold mb-0"><i class="bi bi-journal-check text-primary me-2"></i>2. Department Subject
@@ -306,8 +306,9 @@
                 </span>
             </div>
             <div class="small text-muted mb-3">
-                Assign 1 or 2 staff per subject using the dropdowns (shows current load/cap). When 2 staff share a
-                subject, the AI schedules them in separate hours.
+                <strong>Theory:</strong> split hours across 1 or 2 staff (scheduled in different hours).
+                <strong>Labs:</strong> choose the Lab Lead and set the assisting staff for each continuous hour (Hr 1,
+                Hr 2, ...).
             </div>
 
             <!-- Existing Allotments (Inline Dropdown Editing) -->
@@ -316,9 +317,9 @@
                     <thead class="table-light">
                         <tr>
                             <th style="min-width: 130px;">Subject</th>
-                            <th style="min-width: 185px;">Staff 1</th>
-                            <th style="width: 72px;" class="text-center">Hrs 1</th>
-                            <th style="min-width: 185px;">Staff 2 (Optional)</th>
+                            <th style="min-width: 185px;">Staff 1 / Lab Lead</th>
+                            <th style="width: 78px;" class="text-center">Hrs / Blks</th>
+                            <th style="min-width: 185px;">Staff 2 (Theory) / Lab Assist</th>
                             <th style="width: 72px;" class="text-center">Hrs 2</th>
                             <th style="width: 65px;" class="text-center">Total</th>
                             <th style="width: 105px;" class="text-end">Action</th>
@@ -346,9 +347,6 @@
                                     {% if item.combined_group %}
                                     <span class="ms-1">{{ item.combined_group }}</span>
                                     {% endif %}
-                                    {% if item.a1.assist_faculty_initials %}
-                                    <span class="ms-1">Assist: {{ item.a1.assist_faculty_initials }}</span>
-                                    {% endif %}
                                 </div>
                             </td>
 
@@ -369,8 +367,39 @@
                                 <input type="number" name="times_1" form="allot-{{ item.a1.id }}"
                                     class="form-control form-control-sm text-center" min="1" max="10"
                                     value="{{ item.a1.times_per_cycle }}" required>
+                                {% if item.is_lab %}
+                                <div class="text-center text-muted" style="font-size: 0.7rem;">× {{ item.block_size }}h
+                                    blk</div>
+                                {% endif %}
                             </td>
 
+                            {% if item.is_lab %}
+                            <!-- Lab Row: Per-Hour Assistant Dropdowns -->
+                            <td colspan="2">
+                                <div class="d-flex flex-column gap-1">
+                                    {% for selected_ini in item.assist_slots %}
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text py-0 px-2 bg-info-subtle text-info-emphasis"
+                                            style="font-size: 0.72rem; min-width: 68px;">
+                                            Hr {{ loop.index }} Assist
+                                        </span>
+                                        <select name="assist_slot[]" form="allot-{{ item.a1.id }}"
+                                            class="form-select form-select-sm">
+                                            <option value="">— None (Lead Only) —</option>
+                                            {% for f in faculty_list %}
+                                            {% set used = faculty_load.get(f.initials, 0) %}
+                                            <option value="{{ f.initials }}" {% if f.initials|upper==selected_ini
+                                                %}selected{% endif %}>
+                                                {{ f.initials }} — {{ f.name }} ({{ used }}/{{ f.max_hours }})
+                                            </option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </td>
+                            {% else %}
+                            <!-- Theory Row: Optional Staff 2 Split -->
                             <td>
                                 <select name="lead_faculty_id_2" form="allot-{{ item.a1.id }}"
                                     class="form-select form-select-sm">
@@ -390,6 +419,7 @@
                                     class="form-control form-control-sm text-center" min="0" max="10"
                                     value="{{ item.a2.times_per_cycle if item.a2 else 0 }}">
                             </td>
+                            {% endif %}
 
                             <td class="text-center">
                                 <span class="badge bg-light text-dark border">{{ item.total_hours }}h</span>
@@ -397,7 +427,7 @@
 
                             <td class="text-end text-nowrap">
                                 <button type="submit" form="allot-{{ item.a1.id }}"
-                                    class="btn btn-sm btn-navy py-0 px-2 me-1" title="Save staff split">
+                                    class="btn btn-sm btn-navy py-0 px-2 me-1" title="Save allotment">
                                     Save
                                 </button>
                                 <form method="POST" class="d-inline"
@@ -422,7 +452,7 @@
                 </table>
             </div>
 
-            <!-- Add New Subject Allotment (1 or 2 Staff) -->
+            <!-- Add New Subject Allotment (Theory Split OR Lab Per-Hour Assist) -->
             <form method="POST" class="row g-2 align-items-end bg-light p-3 rounded-3">
                 <input type="hidden" name="action" value="add_allocation">
                 <input type="hidden" name="class_id" value="{{ selected_class.id }}">
@@ -459,14 +489,24 @@
                     </select>
                 </div>
 
-                <div class="col-md-3">
-                    <label class="form-label small fw-semibold">Combined Group</label>
-                    <input type="text" name="combined_group" class="form-control form-control-sm"
-                        placeholder="Optional (e.g. DSE-3-IIIUG)">
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Block Size</label>
+                    <select name="block_size" id="addBlockSize" class="form-select form-select-sm"
+                        onchange="toggleLabAssistFields()">
+                        <option value="1">1 hr (Theory)</option>
+                        <option value="2">2 hrs (Lab)</option>
+                        <option value="3">3 hrs (Lab)</option>
+                    </select>
+                </div>
+
+                <div class="col-md-1 text-center">
+                    <label class="form-label small fw-semibold d-block">Lab</label>
+                    <input type="checkbox" name="is_lab" id="addIsLab" class="form-check-input"
+                        onchange="toggleLabAssistFields()">
                 </div>
 
                 <div class="col-md-4">
-                    <label class="form-label small fw-semibold">Staff 1 (Primary)</label>
+                    <label class="form-label small fw-semibold" id="addStaff1Label">Staff 1 (Primary)</label>
                     <select name="lead_faculty_id" class="form-select form-select-sm" required>
                         {% for f in faculty_list %}
                         {% set used = faculty_load.get(f.initials, 0) %}
@@ -477,12 +517,13 @@
                 </div>
 
                 <div class="col-md-2">
-                    <label class="form-label small fw-semibold">Staff 1 Hrs</label>
+                    <label class="form-label small fw-semibold" id="addTimes1Label">Staff 1 Hrs</label>
                     <input type="number" name="times_per_cycle" id="addTimes1" class="form-control form-control-sm"
                         value="3" min="1" max="10" required>
                 </div>
 
-                <div class="col-md-4">
+                <!-- Theory Mode: Staff 2 Split -->
+                <div class="col-md-4 theory-only-field">
                     <label class="form-label small fw-semibold">Staff 2 (Optional Split)</label>
                     <select name="second_faculty_id" class="form-select form-select-sm">
                         <option value="">— Single Staff —</option>
@@ -494,27 +535,41 @@
                     </select>
                 </div>
 
-                <div class="col-md-2">
+                <div class="col-md-2 theory-only-field">
                     <label class="form-label small fw-semibold">Staff 2 Hrs</label>
                     <input type="number" name="second_times_per_cycle" class="form-control form-control-sm" value="0"
                         min="0" max="10">
                 </div>
 
-                <div class="col-md-3">
-                    <label class="form-label small fw-semibold">Lab Assist (Optional)</label>
-                    <input type="text" name="assist_faculty_initials" class="form-control form-control-sm"
-                        placeholder="e.g. VF,LP">
+                <!-- Lab Mode: Per-Hour Assistant Dropdowns -->
+                <div class="col-md-6 lab-only-field d-none">
+                    <label class="form-label small fw-semibold">Lab Assisting Staff (Per Continuous Hour)</label>
+                    <div class="row g-1" id="addLabAssistContainer">
+                        {% for slot_num in [1, 2, 3] %}
+                        <div class="col-md-6 add-assist-slot-wrap" data-slot="{{ slot_num }}">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text py-0 px-2 bg-info-subtle text-info-emphasis"
+                                    style="font-size: 0.72rem;">
+                                    Hr {{ slot_num }}
+                                </span>
+                                <select name="add_assist_slot[]" class="form-select form-select-sm">
+                                    <option value="">— None —</option>
+                                    {% for f in faculty_list %}
+                                    {% set used = faculty_load.get(f.initials, 0) %}
+                                    <option value="{{ f.initials }}">{{ f.initials }} — {{ f.name }} ({{ used }}/{{
+                                        f.max_hours }})</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
                 </div>
 
-                <div class="col-md-2">
-                    <label class="form-label small fw-semibold">Block Size</label>
-                    <input type="number" name="block_size" id="addBlockSize" class="form-control form-control-sm"
-                        value="1" min="1" max="4" required>
-                </div>
-
-                <div class="col-md-2 text-center">
-                    <label class="form-label small fw-semibold d-block">Lab</label>
-                    <input type="checkbox" name="is_lab" id="addIsLab" class="form-check-input">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Combined Group</label>
+                    <input type="text" name="combined_group" class="form-control form-control-sm"
+                        placeholder="Optional (e.g. DSE-3-IIIUG)">
                 </div>
 
                 <div class="col-md-3 ms-auto">
@@ -524,20 +579,47 @@
                 </div>
             </form>
         </div>
-        {% else %}
-        <div class="card-soft p-5 text-center text-muted">Add a class on the left to begin configuring locked fixed
-            slots.</div>
-        {% endif %}
-    </div>
-</div>
-<script>
-    function fillFromSyllabus(sel) {
-        const opt = sel.options[sel.selectedIndex];
-        if (!opt || !opt.value) return;
-        document.getElementById("addSubjLabel").value = opt.value;
-        if (opt.dataset.stream) document.getElementById("addStream").value = opt.dataset.stream;
-        if (opt.dataset.hrs) document.getElementById("addTimes1").value = opt.dataset.hrs;
-        document.getElementById("addIsLab").checked = (opt.dataset.lab === "1");
-    }
-</script>
-{% endblock %}
+        <script>
+            function toggleLabAssistFields() {
+                const isLabChk = document.getElementById("addIsLab");
+                const blockSel = document.getElementById("addBlockSize");
+                let blockSize = parseInt(blockSel.value || "1", 10);
+
+                if (isLabChk.checked && blockSize === 1) {
+                    blockSel.value = "2";
+                    blockSize = 2;
+                } else if (!isLabChk.checked && blockSize > 1) {
+                    isLabChk.checked = true;
+                }
+
+                const labMode = isLabChk.checked || blockSize > 1;
+                document.querySelectorAll(".theory-only-field").forEach(el => el.classList.toggle("d-none", labMode));
+                document.querySelectorAll(".lab-only-field").forEach(el => el.classList.toggle("d-none", !labMode));
+                document.getElementById("addStaff1Label").textContent = labMode ? "Lab Lead (All Hours)" : "Staff 1 (Primary)";
+                document.getElementById("addTimes1Label").textContent = labMode ? "Lab Blocks" : "Staff 1 Hrs";
+
+                document.querySelectorAll(".add-assist-slot-wrap").forEach(el => {
+                    const slotNum = parseInt(el.dataset.slot, 10);
+                    const visible = labMode && slotNum <= blockSize;
+                    el.classList.toggle("d-none", !visible);
+                    const sel = el.querySelector("select");
+                    if (sel) sel.disabled = !visible;
+                });
+            }
+
+            function fillFromSyllabus(sel) {
+                const opt = sel.options[sel.selectedIndex];
+                if (!opt || !opt.value) return;
+                document.getElementById("addSubjLabel").value = opt.value;
+                if (opt.dataset.stream) document.getElementById("addStream").value = opt.dataset.stream;
+                const isLab = (opt.dataset.lab === "1");
+                document.getElementById("addIsLab").checked = isLab;
+                document.getElementById("addBlockSize").value = isLab ? "2" : "1";
+                const hrs = parseInt(opt.dataset.hrs || "3", 10);
+                document.getElementById("addTimes1").value = isLab ? Math.max(1, Math.round(hrs / 2)) : hrs;
+                toggleLabAssistFields();
+            }
+
+            document.addEventListener("DOMContentLoaded", toggleLabAssistFields);
+        </script>
+        {% endblock %}
