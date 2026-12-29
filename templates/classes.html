@@ -82,7 +82,7 @@
                             <input type="hidden" name="imp_hour[]" value="{{ s.hour_slot }}">
                         </td>
                         <td class="small fw-semibold">{{ s.cohort_label }}</td>
-                        <td><span class="badge bg-light text-dark border">Day {{ s.day_label }} · H{{ s.hour_slot
+                        <td><span class="badge bg-light text-dark border">Day {{ s.day_label }} &middot; H{{ s.hour_slot
                                 }}</span></td>
                         <td><input type="text" name="imp_label[]" class="form-control form-control-sm"
                                 value="{{ s.subject_label }}"></td>
@@ -368,8 +368,8 @@
                                     class="form-control form-control-sm text-center" min="1" max="10"
                                     value="{{ item.a1.times_per_cycle }}" required>
                                 {% if item.is_lab %}
-                                <div class="text-center text-muted" style="font-size: 0.7rem;">× {{ item.block_size }}h
-                                    blk</div>
+                                <div class="text-center text-muted" style="font-size: 0.7rem;">&times; {{
+                                    item.block_size }}h blk</div>
                                 {% endif %}
                             </td>
 
@@ -579,47 +579,55 @@
                 </div>
             </form>
         </div>
-        <script>
-            function toggleLabAssistFields() {
-                const isLabChk = document.getElementById("addIsLab");
-                const blockSel = document.getElementById("addBlockSize");
-                let blockSize = parseInt(blockSel.value || "1", 10);
+        {% else %}
+        <div class="card-soft p-5 text-center text-muted">Add a class on the left to begin configuring locked fixed
+            slots.</div>
+        {% endif %}
+    </div>
+</div>
 
-                if (isLabChk.checked && blockSize === 1) {
-                    blockSel.value = "2";
-                    blockSize = 2;
-                } else if (!isLabChk.checked && blockSize > 1) {
-                    isLabChk.checked = true;
-                }
+<script>
+    function toggleLabAssistFields() {
+        const isLabChk = document.getElementById("addIsLab");
+        const blockSel = document.getElementById("addBlockSize");
+        if (!isLabChk || !blockSel) return;
+        let blockSize = parseInt(blockSel.value || "1", 10);
 
-                const labMode = isLabChk.checked || blockSize > 1;
-                document.querySelectorAll(".theory-only-field").forEach(el => el.classList.toggle("d-none", labMode));
-                document.querySelectorAll(".lab-only-field").forEach(el => el.classList.toggle("d-none", !labMode));
-                document.getElementById("addStaff1Label").textContent = labMode ? "Lab Lead (All Hours)" : "Staff 1 (Primary)";
-                document.getElementById("addTimes1Label").textContent = labMode ? "Lab Blocks" : "Staff 1 Hrs";
+        if (isLabChk.checked && blockSize === 1) {
+            blockSel.value = "2";
+            blockSize = 2;
+        } else if (!isLabChk.checked && blockSize > 1) {
+            isLabChk.checked = true;
+        }
 
-                document.querySelectorAll(".add-assist-slot-wrap").forEach(el => {
-                    const slotNum = parseInt(el.dataset.slot, 10);
-                    const visible = labMode && slotNum <= blockSize;
-                    el.classList.toggle("d-none", !visible);
-                    const sel = el.querySelector("select");
-                    if (sel) sel.disabled = !visible;
-                });
-            }
+        const labMode = isLabChk.checked || blockSize > 1;
+        document.querySelectorAll(".theory-only-field").forEach(el => el.classList.toggle("d-none", labMode));
+        document.querySelectorAll(".lab-only-field").forEach(el => el.classList.toggle("d-none", !labMode));
+        document.getElementById("addStaff1Label").textContent = labMode ? "Lab Lead (All Hours)" : "Staff 1 (Primary)";
+        document.getElementById("addTimes1Label").textContent = labMode ? "Lab Blocks" : "Staff 1 Hrs";
 
-            function fillFromSyllabus(sel) {
-                const opt = sel.options[sel.selectedIndex];
-                if (!opt || !opt.value) return;
-                document.getElementById("addSubjLabel").value = opt.value;
-                if (opt.dataset.stream) document.getElementById("addStream").value = opt.dataset.stream;
-                const isLab = (opt.dataset.lab === "1");
-                document.getElementById("addIsLab").checked = isLab;
-                document.getElementById("addBlockSize").value = isLab ? "2" : "1";
-                const hrs = parseInt(opt.dataset.hrs || "3", 10);
-                document.getElementById("addTimes1").value = isLab ? Math.max(1, Math.round(hrs / 2)) : hrs;
-                toggleLabAssistFields();
-            }
+        document.querySelectorAll(".add-assist-slot-wrap").forEach(el => {
+            const slotNum = parseInt(el.dataset.slot, 10);
+            const visible = labMode && slotNum <= blockSize;
+            el.classList.toggle("d-none", !visible);
+            const sel = el.querySelector("select");
+            if (sel) sel.disabled = !visible;
+        });
+    }
 
-            document.addEventListener("DOMContentLoaded", toggleLabAssistFields);
-        </script>
-        {% endblock %}
+    function fillFromSyllabus(sel) {
+        const opt = sel.options[sel.selectedIndex];
+        if (!opt || !opt.value) return;
+        document.getElementById("addSubjLabel").value = opt.value;
+        if (opt.dataset.stream) document.getElementById("addStream").value = opt.dataset.stream;
+        const isLab = (opt.dataset.lab === "1");
+        document.getElementById("addIsLab").checked = isLab;
+        document.getElementById("addBlockSize").value = isLab ? "2" : "1";
+        const hrs = parseInt(opt.dataset.hrs || "3", 10);
+        document.getElementById("addTimes1").value = isLab ? Math.max(1, Math.round(hrs / 2)) : hrs;
+        toggleLabAssistFields();
+    }
+
+    document.addEventListener("DOMContentLoaded", toggleLabAssistFields);
+</script>
+{% endblock %}
