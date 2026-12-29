@@ -207,7 +207,8 @@
                         Periods (External &amp; GE / OE)</h5>
                     <div class="small text-muted">Leave faculty as <strong>External</strong> for
                         Tamil/English/Maths/EVS/HE/Ethics. Select a <strong>Department Faculty</strong> for III UG
-                        <strong>GE</strong> or PG <strong>OE</strong> slots.</div>
+                        <strong>GE</strong> or PG <strong>OE</strong> slots.
+                    </div>
                 </div>
             </div>
 
@@ -295,111 +296,227 @@
             </form>
         </div>
 
-        <!-- Step 2: Solver Subject Allocations -->
+        <!-- Step 2: Manual Subject-to-Staff Allotment (Up to 2 Staff per Subject) -->
         <div class="card-soft p-4">
-            <h5 class="fw-bold mb-1"><i class="bi bi-journal-check text-primary me-2"></i>2. Department Subject
-                Allocations (AI-Scheduled)</h5>
-            <div class="small text-muted mb-3">Assign lead faculty, per-hour assisting staff for labs (e.g.
-                <code>VF,LP</code>), and combined elective group tags (e.g. <code>DSE-3-IIIUG</code>).</div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-1 gap-2">
+                <h5 class="fw-bold mb-0"><i class="bi bi-journal-check text-primary me-2"></i>2. Department Subject
+                    Allotments (AI-Scheduled)</h5>
+                <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2">
+                    Dept: {{ total_dept }} hrs &middot; Total: {{ total_fixed + total_dept }} / 30
+                </span>
+            </div>
+            <div class="small text-muted mb-3">
+                Assign 1 or 2 staff per subject using the dropdowns (shows current load/cap). When 2 staff share a
+                subject, the AI schedules them in separate hours.
+            </div>
 
+            <!-- Existing Allotments (Inline Dropdown Editing) -->
             <div class="table-responsive mb-4">
-                <table class="table table-sm align-middle">
+                <table class="table table-sm table-hover align-middle">
                     <thead class="table-light">
                         <tr>
-                            <th>Subject</th>
-                            <th>Stream</th>
-                            <th>Lead</th>
-                            <th>Lab Assist (Per Hr)</th>
-                            <th class="text-center">Blocks × Hrs</th>
-                            <th>Combined Group</th>
-                            <th></th>
+                            <th style="min-width: 130px;">Subject</th>
+                            <th style="min-width: 185px;">Staff 1</th>
+                            <th style="width: 72px;" class="text-center">Hrs 1</th>
+                            <th style="min-width: 185px;">Staff 2 (Optional)</th>
+                            <th style="width: 72px;" class="text-center">Hrs 2</th>
+                            <th style="width: 65px;" class="text-center">Total</th>
+                            <th style="width: 105px;" class="text-end">Action</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {% for a in selected_class.allocations %}
+                        {% for item in subject_allotments %}
                         <tr>
-                            <td class="fw-semibold">
-                                {{ a.subject_label }}
-                                {% if a.is_lab %}<span class="badge bg-info-subtle text-info-emphasis ms-1">LAB</span>{%
-                                endif %}
+                            <td>
+                                <form id="allot-{{ item.a1.id }}" method="POST" class="d-none">
+                                    <input type="hidden" name="action" value="save_subject_allotment">
+                                    <input type="hidden" name="alloc_id_1" value="{{ item.a1.id }}">
+                                    <input type="hidden" name="alloc_id_2" value="{{ item.a2.id if item.a2 else '' }}">
+                                </form>
+                                <div class="fw-semibold">
+                                    {{ item.subject_label }}
+                                    {% if item.is_lab %}
+                                    <span class="badge bg-info-subtle text-info-emphasis ms-1">LAB {{ item.block_size
+                                        }}h</span>
+                                    {% endif %}
+                                </div>
+                                <div class="small text-muted">
+                                    <span class="badge rounded-pill badge-stream-{{ item.stream|lower }}">{{ item.stream
+                                        }}</span>
+                                    {% if item.combined_group %}
+                                    <span class="ms-1">{{ item.combined_group }}</span>
+                                    {% endif %}
+                                    {% if item.a1.assist_faculty_initials %}
+                                    <span class="ms-1">Assist: {{ item.a1.assist_faculty_initials }}</span>
+                                    {% endif %}
+                                </div>
                             </td>
-                            <td><span class="badge rounded-pill badge-stream-{{ a.stream|lower }}">{{ a.stream }}</span>
+
+                            <td>
+                                <select name="lead_faculty_id_1" form="allot-{{ item.a1.id }}"
+                                    class="form-select form-select-sm" required>
+                                    {% for f in faculty_list %}
+                                    {% set used = faculty_load.get(f.initials, 0) %}
+                                    <option value="{{ f.id }}" {% if f.id==item.a1.lead_faculty_id %}selected{% endif
+                                        %}>
+                                        {{ f.initials }} — {{ f.name }} ({{ used }}/{{ f.max_hours }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
                             </td>
-                            <td class="fw-bold">{{ a.lead_faculty.initials }}</td>
-                            <td class="small text-muted">{{ a.assist_faculty_initials or '—' }}</td>
-                            <td class="text-center">{{ a.times_per_cycle }} × {{ a.block_size }} = <strong>{{
-                                    a.times_per_cycle * a.block_size }}</strong></td>
-                            <td class="small text-muted">{{ a.combined_group or '—' }}</td>
-                            <td class="text-end">
-                                <form method="POST">
+
+                            <td>
+                                <input type="number" name="times_1" form="allot-{{ item.a1.id }}"
+                                    class="form-control form-control-sm text-center" min="1" max="10"
+                                    value="{{ item.a1.times_per_cycle }}" required>
+                            </td>
+
+                            <td>
+                                <select name="lead_faculty_id_2" form="allot-{{ item.a1.id }}"
+                                    class="form-select form-select-sm">
+                                    <option value="">— Single Staff —</option>
+                                    {% for f in faculty_list %}
+                                    {% set used = faculty_load.get(f.initials, 0) %}
+                                    <option value="{{ f.id }}" {% if item.a2 and f.id==item.a2.lead_faculty_id
+                                        %}selected{% endif %}>
+                                        {{ f.initials }} — {{ f.name }} ({{ used }}/{{ f.max_hours }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+
+                            <td>
+                                <input type="number" name="times_2" form="allot-{{ item.a1.id }}"
+                                    class="form-control form-control-sm text-center" min="0" max="10"
+                                    value="{{ item.a2.times_per_cycle if item.a2 else 0 }}">
+                            </td>
+
+                            <td class="text-center">
+                                <span class="badge bg-light text-dark border">{{ item.total_hours }}h</span>
+                            </td>
+
+                            <td class="text-end text-nowrap">
+                                <button type="submit" form="allot-{{ item.a1.id }}"
+                                    class="btn btn-sm btn-navy py-0 px-2 me-1" title="Save staff split">
+                                    Save
+                                </button>
+                                <form method="POST" class="d-inline"
+                                    onsubmit="return confirm('Remove {{ item.subject_label }}?');">
                                     <input type="hidden" name="action" value="delete_allocation">
-                                    <input type="hidden" name="allocation_id" value="{{ a.id }}">
-                                    <button type="submit" class="btn btn-sm btn-link text-danger p-0"><i
-                                            class="bi bi-x-circle"></i></button>
+                                    <input type="hidden" name="alloc_id_1" value="{{ item.a1.id }}">
+                                    <input type="hidden" name="alloc_id_2" value="{{ item.a2.id if item.a2 else '' }}">
+                                    <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="Remove">
+                                        <i class="bi bi-x-circle"></i>
+                                    </button>
                                 </form>
                             </td>
                         </tr>
                         {% else %}
                         <tr>
-                            <td colspan="7" class="text-center text-muted small">No solver subjects assigned yet.</td>
+                            <td colspan="7" class="text-center text-muted small py-3">
+                                No solver subjects assigned yet. Add one below.
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
 
+            <!-- Add New Subject Allotment (1 or 2 Staff) -->
             <form method="POST" class="row g-2 align-items-end bg-light p-3 rounded-3">
                 <input type="hidden" name="action" value="add_allocation">
                 <input type="hidden" name="class_id" value="{{ selected_class.id }}">
+
+                {% if syllabus_dept_courses %}
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Pick from Syllabus</label>
+                    <select id="syllabusPicker" class="form-select form-select-sm" onchange="fillFromSyllabus(this)">
+                        <option value="">— Select Course (Auto-Fill) —</option>
+                        {% for sc in syllabus_dept_courses %}
+                        <option value="{{ sc.acronym }}"
+                            data-stream="{{ sc.stream if sc.stream is defined and sc.stream else 'Commerce' }}"
+                            data-hrs="{{ sc.hours_per_week }}"
+                            data-lab="{{ '1' if (sc.is_lab is defined and sc.is_lab) or ('lab' in sc.title|lower) else '0' }}">
+                            {{ sc.acronym }} — {{ sc.title }} ({{ sc.hours_per_week }}h)
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
                 <div class="col-md-3">
                     <label class="form-label small fw-semibold">Subject Acronym</label>
-                    <input type="text" name="subject_label" list="deptCourseHints" class="form-control form-control-sm"
+                    <input type="text" name="subject_label" id="addSubjLabel" class="form-control form-control-sm"
                         placeholder="e.g. F.AC or LAB-C" required>
-                    <datalist id="deptCourseHints">
-                        {% for sc in syllabus_dept_courses %}
-                        <option value="{{ sc.acronym }}">{{ sc.title }} ({{ sc.hours_per_week }} hrs)</option>
-                        {% endfor %}
-                    </datalist>
                 </div>
+
                 <div class="col-md-2">
                     <label class="form-label small fw-semibold">Stream</label>
-                    <select name="stream" class="form-select form-select-sm">
+                    <select name="stream" id="addStream" class="form-select form-select-sm">
                         <option value="Commerce">Commerce</option>
                         <option value="Computer">Computer</option>
                         <option value="Hybrid">Hybrid</option>
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small fw-semibold">Lead Faculty</label>
-                    <select name="lead_faculty_id" class="form-select form-select-sm">
+
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Combined Group</label>
+                    <input type="text" name="combined_group" class="form-control form-control-sm"
+                        placeholder="Optional (e.g. DSE-3-IIIUG)">
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Staff 1 (Primary)</label>
+                    <select name="lead_faculty_id" class="form-select form-select-sm" required>
                         {% for f in faculty_list %}
-                        <option value="{{ f.id }}">{{ f.initials }} — {{ f.name }}</option>
+                        {% set used = faculty_load.get(f.initials, 0) %}
+                        <option value="{{ f.id }}">{{ f.initials }} — {{ f.name }} ({{ used }}/{{ f.max_hours }})
+                        </option>
                         {% endfor %}
                     </select>
                 </div>
+
                 <div class="col-md-2">
-                    <label class="form-label small fw-semibold">Lab Assist</label>
+                    <label class="form-label small fw-semibold">Staff 1 Hrs</label>
+                    <input type="number" name="times_per_cycle" id="addTimes1" class="form-control form-control-sm"
+                        value="3" min="1" max="10" required>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Staff 2 (Optional Split)</label>
+                    <select name="second_faculty_id" class="form-select form-select-sm">
+                        <option value="">— Single Staff —</option>
+                        {% for f in faculty_list %}
+                        {% set used = faculty_load.get(f.initials, 0) %}
+                        <option value="{{ f.id }}">{{ f.initials }} — {{ f.name }} ({{ used }}/{{ f.max_hours }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Staff 2 Hrs</label>
+                    <input type="number" name="second_times_per_cycle" class="form-control form-control-sm" value="0"
+                        min="0" max="10">
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Lab Assist (Optional)</label>
                     <input type="text" name="assist_faculty_initials" class="form-control form-control-sm"
                         placeholder="e.g. VF,LP">
                 </div>
-                <div class="col-md-1">
-                    <label class="form-label small fw-semibold">Times</label>
-                    <input type="number" name="times_per_cycle" class="form-control form-control-sm" value="1" min="1"
-                        max="10" required>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Block Size</label>
+                    <input type="number" name="block_size" id="addBlockSize" class="form-control form-control-sm"
+                        value="1" min="1" max="4" required>
                 </div>
-                <div class="col-md-1">
-                    <label class="form-label small fw-semibold">Block</label>
-                    <input type="number" name="block_size" class="form-control form-control-sm" value="1" min="1"
-                        max="4" required>
-                </div>
-                <div class="col-md-1 text-center">
+
+                <div class="col-md-2 text-center">
                     <label class="form-label small fw-semibold d-block">Lab</label>
-                    <input type="checkbox" name="is_lab" class="form-check-input">
+                    <input type="checkbox" name="is_lab" id="addIsLab" class="form-check-input">
                 </div>
-                <div class="col-md-4">
-                    <input type="text" name="combined_group" class="form-control form-control-sm"
-                        placeholder="Combined group (optional, e.g. DSE-3-IIIUG)">
-                </div>
+
                 <div class="col-md-3 ms-auto">
                     <button type="submit" class="btn btn-navy btn-sm w-100">
                         <i class="bi bi-plus-lg me-1"></i>Add Subject
@@ -413,4 +530,14 @@
         {% endif %}
     </div>
 </div>
+<script>
+    function fillFromSyllabus(sel) {
+        const opt = sel.options[sel.selectedIndex];
+        if (!opt || !opt.value) return;
+        document.getElementById("addSubjLabel").value = opt.value;
+        if (opt.dataset.stream) document.getElementById("addStream").value = opt.dataset.stream;
+        if (opt.dataset.hrs) document.getElementById("addTimes1").value = opt.dataset.hrs;
+        document.getElementById("addIsLab").checked = (opt.dataset.lab === "1");
+    }
+</script>
 {% endblock %}

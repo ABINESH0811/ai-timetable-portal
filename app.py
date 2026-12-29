@@ -553,29 +553,99 @@ def classes_setup():
             stream = request.form.get("stream", "Commerce")
             lead_id = int(request.form.get("lead_faculty_id"))
             assist = request.form.get("assist_faculty_initials", "").strip().upper() or None
-            times = int(request.form.get("times_per_cycle", 1))
-            block_size = int(request.form.get("block_size", 1))
+            times = max(1, int(request.form.get("times_per_cycle", 1)))
+            block_size = max(1, int(request.form.get("block_size", 1)))
             is_lab = ("is_lab" in request.form)
             combined_grp = request.form.get("combined_group", "").strip() or None
 
-            if subject_label:
+            raw_second_id = request.form.get("second_faculty_id", "").strip()
+            second_times = int(request.form.get("second_times_per_cycle") or 0)
+
+            if not subject_label:
+                flash("Please enter or select a subject name.", "warning")
+                return redirect(url_for("classes_setup", class_id=cid))
+
+            if raw_second_id and second_times > 0 and int(raw_second_id) == lead_id:
+                flash("Staff 1 and Staff 2 must be different faculty members. Combine the hours under Staff 1 instead.", "warning")
+                return redirect(url_for("classes_setup", class_id=cid))
+
+            db.session.add(CourseAllocation(
+                class_id=cid, subject_label=subject_label, stream=stream,
+                lead_faculty_id=lead_id, assist_faculty_initials=assist,
+                times_per_cycle=times, block_size=block_size,
+                is_lab=is_lab, combined_group=combined_grp,
+            ))
+
+            if raw_second_id and second_times > 0:
+                cg2 = f"{combined_grp}#2" if combined_grp else None
                 db.session.add(CourseAllocation(
                     class_id=cid, subject_label=subject_label, stream=stream,
-                    lead_faculty_id=lead_id, assist_faculty_initials=assist,
-                    times_per_cycle=times, block_size=block_size,
-                    is_lab=is_lab, combined_group=combined_grp
+                    lead_faculty_id=int(raw_second_id), assist_faculty_initials=None,
+                    times_per_cycle=second_times, block_size=block_size,
+                    is_lab=is_lab, combined_group=cg2,
                 ))
-                db.session.commit()
-                flash(f"Added allocation for {subject_label}.", "success")
+
+            db.session.commit()
+            flash(f"Saved staff allotment for {subject_label}.", "success")
+            return redirect(url_for("classes_setup", class_id=cid))
+
+        elif action == "save_subject_allotment":
+            aid1 = int(request.form.get("alloc_id_1"))
+            a1 = CourseAllocation.query.get_or_404(aid1)
+            cid = a1.class_id
+
+            fid1 = int(request.form.get("lead_faculty_id_1"))
+            t1 = max(1, int(request.form.get("times_1", 1)))
+            raw_fid2 = request.form.get("lead_faculty_id_2", "").strip()
+            t2 = int(request.form.get("times_2") or 0)
+
+            if raw_fid2 and t2 > 0 and int(raw_fid2) == fid1:
+                flash("Staff 1 and Staff 2 cannot be the same faculty. Combine the hours under Staff 1 instead.", "warning")
+                return redirect(url_for("classes_setup", class_id=cid))
+
+            a1.lead_faculty_id = fid1
+            a1.times_per_cycle = t1
+
+            raw_aid2 = request.form.get("alloc_id_2", "").strip()
+            a2 = CourseAllocation.query.get(int(raw_aid2)) if raw_aid2 else None
+
+            if raw_fid2 and t2 > 0:
+                base_cg = (a1.combined_group or "").split("#")[0] or None
+                cg2 = f"{base_cg}#2" if base_cg else None
+                if a2:
+                    a2.lead_faculty_id = int(raw_fid2)
+                    a2.times_per_cycle = t2
+                    a2.subject_label = a1.subject_label
+                    a2.stream = a1.stream
+                    a2.block_size = a1.block_size
+                    a2.is_lab = a1.is_lab
+                    a2.combined_group = cg2
+                else:
+                    db.session.add(CourseAllocation(
+                        class_id=a1.class_id, course_id=a1.course_id,
+                        subject_label=a1.subject_label, stream=a1.stream,
+                        lead_faculty_id=int(raw_fid2), assist_faculty_initials=None,
+                        times_per_cycle=t2, block_size=a1.block_size,
+                        is_lab=a1.is_lab, combined_group=cg2,
+                    ))
+            elif a2:
+                db.session.delete(a2)
+
+            db.session.commit()
+            flash(f"Updated staff allotment for {a1.subject_label}.", "success")
             return redirect(url_for("classes_setup", class_id=cid))
 
         elif action == "delete_allocation":
-            aid = int(request.form.get("allocation_id"))
-            alloc = CourseAllocation.query.get_or_404(aid)
-            cid = alloc.class_id
-            db.session.delete(alloc)
+            cid = None
+            for key in ("allocation_id", "alloc_id_1", "alloc_id_2"):
+                raw_id = request.form.get(key, "").strip()
+                if raw_id:
+                    alloc = CourseAllocation.query.get(int(raw_id))
+                    if alloc:
+                        cid = alloc.class_id
+                        db.session.delete(alloc)
             db.session.commit()
-            flash("Allocation removed.", "info")
+            flash("Subject allotment removed.", "info")
             return redirect(url_for("classes_setup", class_id=cid))
 
     all_classes = AcademicClass.query.order_by(
@@ -587,7 +657,24 @@ def classes_setup():
     fixed_grid = {}
     external_checklist = []
     syllabus_dept_courses = []
+    subject_allotments = []
     total_fixed = total_dept = 0
+
+    # Live workload count per faculty (for dropdown display: e.g. "RA (14/18)")
+    faculty_load = defaultdict(int)
+    for a in CourseAllocation.query.all():
+        if a.lead_faculty:
+            faculty_load[a.lead_faculty.initials] += a.times_per_cycle * a.block_size
+        if a.assist_faculty_initials:
+            for ini in [x.strip().upper() for x in a.assist_faculty_initials.split(",") if x.strip()]:
+                if not a.lead_faculty or ini != a.lead_faculty.initials:
+                    faculty_load[ini] += a.times_per_cycle
+    for fs in FixedSlot.query.filter(FixedSlot.faculty_id.isnot(None)).all():
+        if fs.faculty:
+            faculty_load[fs.faculty.initials] += 1
+    for duty in FacultyExternalDuty.query.all():
+        if duty.faculty:
+            faculty_load[duty.faculty.initials] += 1
 
     if selected_class:
         for fs in selected_class.fixed_slots:
@@ -615,6 +702,29 @@ def classes_setup():
             elif not c.is_external and c.hours_per_week > 0:
                 syllabus_dept_courses.append(c)
 
+        # Pair up to 2 staff rows per subject for clean 1-row editing
+        grouped = {}
+        for a in sorted(selected_class.allocations, key=lambda r: (r.subject_label.lower(), r.id)):
+            base_cg = (a.combined_group or "").split("#")[0]
+            key = (a.subject_label.strip().lower(), a.block_size, bool(a.is_lab), base_cg)
+            grouped.setdefault(key, []).append(a)
+
+        for rows in grouped.values():
+            for i in range(0, len(rows), 2):
+                pair = rows[i:i + 2]
+                a1 = pair[0]
+                a2 = pair[1] if len(pair) > 1 else None
+                subject_allotments.append({
+                    "a1": a1,
+                    "a2": a2,
+                    "subject_label": a1.subject_label,
+                    "stream": a1.stream,
+                    "block_size": a1.block_size,
+                    "is_lab": a1.is_lab,
+                    "combined_group": (a1.combined_group or "").split("#")[0],
+                    "total_hours": (a1.times_per_cycle * a1.block_size) + (a2.times_per_cycle * a2.block_size if a2 else 0),
+                })
+
     return render_template(
         "classes.html",
         classes=all_classes,
@@ -625,6 +735,8 @@ def classes_setup():
         total_fixed=total_fixed,
         total_dept=total_dept,
         detected_import=detected_import,
+        subject_allotments=subject_allotments,
+        faculty_load=faculty_load,
         syllabi=SyllabusVersion.query.order_by(SyllabusVersion.revision_year.desc()).all(),
         faculty_list=Faculty.query.filter_by(is_active=True).order_by(Faculty.initials).all(),
     )
