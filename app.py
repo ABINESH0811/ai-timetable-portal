@@ -6,6 +6,7 @@ from flask import (
     flash, session, jsonify, send_file
 )
 from werkzeug.utils import secure_filename
+from werkzeug.security import check_password_hash, generate_password_hash
 from sqlalchemy import inspect, text 
 from models import (
     db, AdminUser, DepartmentSetting, SyllabusVersion, Course,
@@ -1422,7 +1423,45 @@ def predictor():
 @login_required
 def settings():
     s = DepartmentSetting.query.first()
+
     if request.method == "POST":
+        action = request.form.get("action", "save_settings")
+
+        if action == "update_password":
+            current_pwd = request.form.get("current_password", "")
+            new_pwd = request.form.get("new_password", "").strip()
+            confirm_pwd = request.form.get("confirm_password", "").strip()
+
+            user = User.query.get(session.get("user_id"))
+            if not user:
+                user = User.query.filter_by(username=session.get("username", "admin")).first()
+
+            if not user:
+                flash("Could not locate your admin account. Please sign in again.", "danger")
+                return redirect(url_for("settings"))
+
+            if not check_password_hash(user.password_hash, current_pwd):
+                flash("Current password is incorrect.", "danger")
+                return redirect(url_for("settings"))
+
+            if len(new_pwd) < 6:
+                flash("New password must be at least 6 characters long.", "warning")
+                return redirect(url_for("settings"))
+
+            if new_pwd != confirm_pwd:
+                flash("New password and confirmation do not match.", "warning")
+                return redirect(url_for("settings"))
+
+            if new_pwd == current_pwd:
+                flash("New password must be different from your current password.", "warning")
+                return redirect(url_for("settings"))
+
+            user.password_hash = generate_password_hash(new_pwd)
+            db.session.commit()
+            flash("Password updated successfully.", "success")
+            return redirect(url_for("settings"))
+
+        # Default action: save department settings
         s.college_name = request.form.get("college_name", s.college_name).strip()
         s.department_name = request.form.get("department_name", s.department_name).strip()
         s.shift_label = request.form.get("shift_label", s.shift_label).strip()
@@ -1431,16 +1470,15 @@ def settings():
         s.assoc_prof_max_hours = int(request.form.get("assoc_prof_max_hours", s.assoc_prof_max_hours))
         s.asst_prof_max_hours = int(request.form.get("asst_prof_max_hours", s.asst_prof_max_hours))
         s.new_hire_norm_hours = int(request.form.get("new_hire_norm_hours", s.new_hire_norm_hours))
-        db.session.commit()
-        s.asst_prof_max_hours = int(request.form.get("asst_prof_max_hours", s.asst_prof_max_hours))
-        s.new_hire_norm_hours = int(request.form.get("new_hire_norm_hours", s.new_hire_norm_hours))
 
         # Sync all existing Assistant Professors with the updated default cap
         Faculty.query.filter_by(designation="Assistant Professor").update(
             {"max_hours": s.asst_prof_max_hours}
         )
+        db.session.commit()
         flash("Department settings saved.", "success")
         return redirect(url_for("settings"))
+
     return render_template("settings.html", settings=s)
 
 
