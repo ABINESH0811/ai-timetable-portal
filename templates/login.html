@@ -19,16 +19,15 @@
         :root {
             --erp-navy-deep: #061124;
             --erp-navy-mid: #0c2348;
-            --erp-navy-light: #163a70;
             --erp-gold: #e0b85c;
-            --erp-gold-soft: rgba(224, 184, 92, 0.22);
             --erp-faculty-accent: #60a5fa;
-            --glass-bg: rgba(255, 255, 255, 0.085);
             --glass-border: rgba(255, 255, 255, 0.22);
             --glass-border-top: rgba(255, 255, 255, 0.38);
         }
 
-        * {
+        *,
+        *::before,
+        *::after {
             box-sizing: border-box;
         }
 
@@ -42,7 +41,7 @@
             overflow-x: hidden;
         }
 
-        /* Full-Viewport Atmospheric Institutional ERP Backdrop */
+        /* Full-Viewport Institutional ERP Backdrop */
         .erp-viewport {
             position: relative;
             min-height: 100vh;
@@ -55,7 +54,6 @@
                 linear-gradient(140deg, #050e1f 0%, #0a1d3d 48%, #07152e 100%);
         }
 
-        /* Subtle Architectural ERP Grid Overlay */
         .erp-viewport::before {
             content: "";
             position: fixed;
@@ -68,38 +66,38 @@
             z-index: 0;
         }
 
-        /* Soft Ambient Luminous Orbs behind Glass Square for Real Refraction */
         .ambient-orb {
             position: fixed;
             border-radius: 50%;
             filter: blur(80px);
             pointer-events: none;
             z-index: 0;
-            opacity: 0.55;
+            opacity: 0.52;
         }
 
         .orb-1 {
-            width: 380px;
-            height: 380px;
+            width: 360px;
+            height: 360px;
             background: radial-gradient(circle, #2563eb 0%, transparent 70%);
             top: 34%;
-            left: 26%;
+            left: 24%;
         }
 
         .orb-2 {
-            width: 340px;
-            height: 340px;
+            width: 320px;
+            height: 320px;
             background: radial-gradient(circle, #d4a441 0%, transparent 70%);
             bottom: 8%;
-            right: 24%;
-            opacity: 0.42;
+            right: 22%;
+            opacity: 0.40;
         }
 
-        /* Top Full-Width Institutional Masthead */
+        /* Official Top Institutional Masthead */
         .erp-masthead {
             position: relative;
             z-index: 2;
-            background: rgba(5, 14, 31, 0.72);
+            flex-shrink: 0;
+            background: rgba(5, 14, 31, 0.76);
             backdrop-filter: blur(18px);
             -webkit-backdrop-filter: blur(18px);
             border-bottom: 1px solid rgba(224, 184, 92, 0.35);
@@ -109,17 +107,17 @@
         .masthead-inner {
             max-width: 1220px;
             margin: 0 auto;
-            padding: 14px 24px;
+            padding: 12px 24px;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 20px;
+            gap: 18px;
         }
 
         .college-crest-wrap {
             flex-shrink: 0;
-            width: 78px;
-            height: 78px;
+            width: 74px;
+            height: 74px;
             border-radius: 50%;
             background: rgba(255, 255, 255, 0.96);
             padding: 5px;
@@ -149,16 +147,16 @@
         .college-name {
             font-family: "Playfair Display", Georgia, serif;
             font-weight: 700;
-            font-size: clamp(1.15rem, 2.25vw, 1.65rem);
+            font-size: clamp(1.12rem, 2.2vw, 1.58rem);
             letter-spacing: 0.7px;
             color: #ffffff;
-            margin: 0 0 4px;
+            margin: 0 0 3px;
             text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
         }
 
         .college-accreditation {
-            font-size: 0.76rem;
-            line-height: 1.48;
+            font-size: 0.75rem;
+            line-height: 1.45;
             color: rgba(226, 232, 240, 0.88);
             margin: 0;
         }
@@ -169,7 +167,7 @@
         }
 
         .college-substrip {
-            margin-top: 7px;
+            margin-top: 6px;
             display: flex;
             flex-wrap: wrap;
             align-items: center;
@@ -183,7 +181,7 @@
             gap: 6px;
             padding: 3px 12px;
             border-radius: 999px;
-            font-size: 0.73rem;
+            font-size: 0.72rem;
             font-weight: 700;
             letter-spacing: 0.25px;
             color: #1c1302;
@@ -192,7 +190,7 @@
         }
 
         .campus-location {
-            font-size: 0.76rem;
+            font-size: 0.75rem;
             font-weight: 500;
             color: rgba(226, 232, 240, 0.9);
             display: inline-flex;
@@ -200,31 +198,33 @@
             gap: 5px;
         }
 
-        /* Center Stage: Department Banner + Frosted Glass Square */
+        /* Center Stage */
         .erp-main {
             position: relative;
             z-index: 2;
-            flex: 1;
+            flex: 1 0 auto;
+            width: 100%;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            padding: 28px 18px 24px;
+            padding: 22px 18px 24px;
+            gap: 18px;
         }
 
-        /* Department Identity Directly Above the Login Square */
+        /* Department Logo & Title Directly Above the Glass Square */
         .dept-header-block {
             text-align: center;
-            max-width: 520px;
-            margin-bottom: 20px;
+            width: 100%;
+            max-width: 560px;
         }
 
         .dept-logo-ring {
-            width: 68px;
-            height: 68px;
-            margin: 0 auto 10px;
-            border-radius: 18px;
-            background: rgba(255, 255, 255, 0.95);
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 9px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.96);
             padding: 6px;
             border: 1.5px solid rgba(224, 184, 92, 0.75);
             box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32), 0 0 0 5px rgba(255, 255, 255, 0.07);
@@ -241,23 +241,23 @@
 
         .dept-logo-fallback {
             color: var(--erp-navy-mid);
-            font-size: 1.75rem;
+            font-size: 1.7rem;
         }
 
         .dept-title {
-            font-size: clamp(0.95rem, 1.5vw, 1.12rem);
+            font-size: clamp(0.92rem, 1.45vw, 1.1rem);
             font-weight: 700;
-            letter-spacing: 1.4px;
+            letter-spacing: 1.3px;
             text-transform: uppercase;
             color: #ffffff;
-            margin: 0 0 5px;
+            margin: 0 0 4px;
         }
 
         .dept-erp-tag {
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            font-size: 0.76rem;
+            font-size: 0.75rem;
             font-weight: 500;
             letter-spacing: 0.5px;
             color: rgba(226, 232, 240, 0.8);
@@ -271,11 +271,11 @@
             background: linear-gradient(90deg, transparent, var(--erp-gold), transparent);
         }
 
-        /* True Glassmorphism Login Square */
+        /* Single Frosted Glass Login Square */
         .glass-login-square {
             width: 100%;
             max-width: 430px;
-            padding: 28px 30px 26px;
+            padding: 26px 28px 24px;
             border-radius: 22px;
             background: linear-gradient(145deg,
                     rgba(255, 255, 255, 0.14) 0%,
@@ -290,10 +290,8 @@
                 inset 0 1px 0 rgba(255, 255, 255, 0.25),
                 inset 0 -1px 0 rgba(255, 255, 255, 0.06);
             position: relative;
-            overflow: hidden;
         }
 
-        /* Subtle top gold hairline shimmer on the glass card */
         .glass-login-square::before {
             content: "";
             position: absolute;
@@ -302,15 +300,15 @@
             right: 18%;
             height: 2px;
             background: linear-gradient(90deg, transparent, var(--erp-gold), transparent);
-            opacity: 0.85;
-            transition: background 0.35s ease;
+            opacity: 0.9;
+            transition: background 0.3s ease;
         }
 
         .glass-login-square.faculty-mode::before {
             background: linear-gradient(90deg, transparent, var(--erp-faculty-accent), transparent);
         }
 
-        /* Sliding Role Scroll Toggle */
+        /* Sliding Scroll Toggle: HOD | Faculty */
         .role-toggle-track {
             position: relative;
             display: grid;
@@ -318,9 +316,9 @@
             padding: 4px;
             margin-bottom: 20px;
             border-radius: 14px;
-            background: rgba(6, 17, 36, 0.52);
+            background: rgba(6, 17, 36, 0.54);
             border: 1px solid rgba(255, 255, 255, 0.16);
-            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.32);
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.34);
         }
 
         .role-toggle-slider {
@@ -331,28 +329,30 @@
             height: calc(100% - 8px);
             border-radius: 10px;
             background: linear-gradient(135deg, #f3d27a 0%, #dca83c 100%);
-            box-shadow: 0 4px 14px rgba(220, 168, 60, 0.35);
-            transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), background 0.34s ease, box-shadow 0.34s ease;
+            box-shadow: 0 4px 14px rgba(220, 168, 60, 0.36);
+            transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), background 0.32s ease, box-shadow 0.32s ease;
             z-index: 0;
+            pointer-events: none;
         }
 
         .role-toggle-track.faculty-active .role-toggle-slider {
             transform: translateX(100%);
             background: linear-gradient(135deg, #60a5fa 0%, #2563eb 100%);
-            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.42);
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.44);
         }
 
         .role-toggle-btn {
             position: relative;
             z-index: 1;
+            width: 100%;
             border: none;
             background: transparent;
             padding: 9px 12px;
             border-radius: 10px;
             font-size: 0.82rem;
             font-weight: 700;
-            letter-spacing: 0.4px;
-            color: rgba(226, 232, 240, 0.72);
+            letter-spacing: 0.45px;
+            color: rgba(226, 232, 240, 0.74);
             cursor: pointer;
             display: inline-flex;
             align-items: center;
@@ -377,13 +377,14 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 10px;
             padding-bottom: 14px;
             margin-bottom: 18px;
             border-bottom: 1px solid rgba(255, 255, 255, 0.14);
         }
 
         .login-card-title {
-            font-size: 1.08rem;
+            font-size: 1.06rem;
             font-weight: 700;
             color: #ffffff;
             margin: 0;
@@ -396,6 +397,7 @@
         }
 
         .erp-status-chip {
+            flex-shrink: 0;
             font-size: 0.69rem;
             font-weight: 600;
             letter-spacing: 0.4px;
@@ -417,32 +419,51 @@
             box-shadow: 0 0 8px #34d399;
         }
 
-        /* Horizontal Scrolling Form Track */
-        .login-slides-viewport {
-            overflow: hidden;
-            width: 100%;
+        /* Overlap-Proof Single-Active Panel Switching */
+        .login-panel {
+            display: none;
         }
 
-        .login-slides-track {
-            display: flex;
-            width: 200%;
-            transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+        .login-panel.is-active {
+            display: block;
         }
 
-        .login-slides-track.show-faculty {
-            transform: translateX(-50%);
+        .login-panel.anim-from-right {
+            animation: slideInRight 0.26s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
-        .login-slide-panel {
-            width: 50%;
-            flex-shrink: 0;
-            padding: 2px;
+        .login-panel.anim-from-left {
+            animation: slideInLeft 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(18px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        @keyframes slideInLeft {
+            from {
+                opacity: 0;
+                transform: translateX(-18px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
         }
 
         /* Glass Form Inputs */
         .erp-label {
             display: block;
-            font-size: 0.76rem;
+            font-size: 0.75rem;
             font-weight: 600;
             letter-spacing: 0.4px;
             text-transform: uppercase;
@@ -453,7 +474,7 @@
         .glass-input-group {
             display: flex;
             align-items: center;
-            background: rgba(6, 17, 36, 0.46);
+            background: rgba(6, 17, 36, 0.48);
             border: 1px solid rgba(255, 255, 255, 0.20);
             border-radius: 12px;
             transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
@@ -461,7 +482,7 @@
         }
 
         .glass-input-group:focus-within {
-            background: rgba(6, 17, 36, 0.65);
+            background: rgba(6, 17, 36, 0.68);
             border-color: var(--erp-gold);
             box-shadow: 0 0 0 3px rgba(224, 184, 92, 0.20);
         }
@@ -473,16 +494,17 @@
 
         .glass-input-icon {
             padding: 0 13px;
-            color: rgba(224, 184, 92, 0.9);
+            color: rgba(224, 184, 92, 0.92);
             font-size: 1rem;
         }
 
         .faculty-panel .glass-input-icon {
-            color: rgba(147, 197, 253, 0.92);
+            color: rgba(147, 197, 253, 0.94);
         }
 
         .glass-input {
             flex: 1;
+            min-width: 0;
             border: none;
             outline: none;
             background: transparent;
@@ -493,10 +515,9 @@
         }
 
         .glass-input::placeholder {
-            color: rgba(203, 213, 225, 0.5);
+            color: rgba(203, 213, 225, 0.50);
         }
 
-        /* Fix Chrome autofill white box on glass inputs */
         .glass-input:-webkit-autofill,
         .glass-input:-webkit-autofill:hover,
         .glass-input:-webkit-autofill:focus {
@@ -518,7 +539,7 @@
             color: #ffffff;
         }
 
-        /* Primary ERP Action Buttons */
+        /* Action Buttons */
         .btn-erp-submit {
             width: 100%;
             border: none;
@@ -553,13 +574,12 @@
             box-shadow: 0 14px 30px rgba(37, 99, 235, 0.48);
         }
 
-        /* Glass Flash Alerts */
+        /* Flash Alerts */
         .glass-alert {
             padding: 10px 13px;
             border-radius: 10px;
             font-size: 0.82rem;
             margin-bottom: 16px;
-            backdrop-filter: blur(10px);
             border: 1px solid rgba(255, 255, 255, 0.18);
         }
 
@@ -575,8 +595,7 @@
             color: #fde68a;
         }
 
-        .glass-alert-success,
-        .glass-alert-info {
+        .glass-alert-success {
             background: rgba(16, 185, 129, 0.20);
             border-color: rgba(52, 211, 153, 0.42);
             color: #a7f3d0;
@@ -593,16 +612,17 @@
             color: rgba(203, 213, 225, 0.72);
         }
 
-        /* Institutional Footer Bar */
+        /* Institutional Footer */
         .erp-footer {
             position: relative;
             z-index: 2;
-            padding: 12px 20px;
+            flex-shrink: 0;
+            padding: 11px 20px;
             text-align: center;
             font-size: 0.74rem;
             color: rgba(203, 213, 225, 0.65);
             border-top: 1px solid rgba(255, 255, 255, 0.08);
-            background: rgba(5, 14, 31, 0.55);
+            background: rgba(5, 14, 31, 0.58);
         }
 
         @media (max-width: 767.98px) {
@@ -613,12 +633,12 @@
             }
 
             .college-crest-wrap {
-                width: 64px;
-                height: 64px;
+                width: 62px;
+                height: 62px;
             }
 
             .glass-login-square {
-                padding: 24px 20px 22px;
+                padding: 22px 20px 20px;
             }
         }
     </style>
@@ -626,11 +646,10 @@
 
 <body>
     <div class="erp-viewport">
-        <!-- Ambient refraction orbs -->
         <div class="ambient-orb orb-1"></div>
         <div class="ambient-orb orb-2"></div>
 
-        <!-- Official Top College ERP Masthead -->
+        <!-- Official Top College Masthead -->
         <header class="erp-masthead">
             <div class="masthead-inner">
                 <div class="college-crest-wrap">
@@ -665,7 +684,7 @@
 
         <!-- Main Centered ERP Login Section -->
         <main class="erp-main">
-            <!-- Department Logo & Title Directly Above the Glass Login Square -->
+            <!-- Department Logo & Title Directly Above the Glass Square -->
             <div class="dept-header-block">
                 <div class="dept-logo-ring">
                     <img src="{{ url_for('static', filename='images/dept_logo.png') }}"
@@ -680,10 +699,11 @@
             </div>
 
             <!-- Frosted Glass Login Square -->
-            <section class="glass-login-square" id="glassLoginCard" aria-label="Portal Sign In">
+            <section class="glass-login-square" id="glassLoginCard" aria-label="Portal Sign In"
+                data-initial-role="{{ request.form.get('login_role') or request.args.get('role', 'hod') }}">
 
                 <!-- Sliding Scroll Toggle: HOD | Faculty -->
-                <div class="role-toggle-track" id="roleToggleTrack" role="tablist" aria-label="Select Login Role">
+                <div class="role-toggle-track" id="roleToggleTrack" role="tablist" aria-label="Select Portal Role">
                     <div class="role-toggle-slider" aria-hidden="true"></div>
                     <button type="button" class="role-toggle-btn active" id="tabBtnHod" role="tab" aria-selected="true"
                         aria-controls="panelHod" onclick="switchLoginRole('hod')">
@@ -708,89 +728,82 @@
                 {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
                 {% for category, message in messages %}
-                <div
-                    class="glass-alert glass-alert-{{ 'danger' if category in ['danger', 'error'] else ('warning' if category == 'warning' else 'success') }}">
-                    <i
-                        class="bi bi-{{ 'exclamation-octagon-fill' if category in ['danger', 'error'] else 'info-circle-fill' }} me-1"></i>
-                    {{ message }}
+                {% set alert_cls = 'danger' if category in ['danger', 'error'] else ('warning' if category == 'warning'
+                else 'success') %}
+                {% set icon_cls = 'exclamation-octagon-fill' if category in ['danger', 'error'] else 'info-circle-fill'
+                %}
+                <div class="glass-alert glass-alert-{{ alert_cls }}">
+                    <i class="bi bi-{{ icon_cls }} me-1"></i>{{ message }}
                 </div>
                 {% endfor %}
                 {% endif %}
                 {% endwith %}
 
-                <!-- Smooth Horizontally Sliding Login Panels -->
-                <div class="login-slides-viewport">
-                    <div class="login-slides-track" id="loginSlidesTrack">
-
-                        <!-- Panel 1: HOD Login -->
-                        <div class="login-slide-panel hod-panel" id="panelHod" role="tabpanel"
-                            aria-labelledby="tabBtnHod">
-                            <form method="POST" autocomplete="on">
-                                <input type="hidden" name="login_role" value="hod">
-                                <div class="mb-3">
-                                    <label for="hodUsername" class="erp-label">HOD ID / Username</label>
-                                    <div class="glass-input-group">
-                                        <span class="glass-input-icon"><i class="bi bi-person-badge-fill"></i></span>
-                                        <input type="text" id="hodUsername" name="username" class="glass-input"
-                                            value="admin" placeholder="Enter HOD username" required autofocus>
-                                    </div>
-                                </div>
-
-                                <div class="mb-4">
-                                    <label for="hodPassword" class="erp-label">Password</label>
-                                    <div class="glass-input-group">
-                                        <span class="glass-input-icon"><i class="bi bi-shield-lock-fill"></i></span>
-                                        <input type="password" id="hodPassword" name="password" class="glass-input"
-                                            placeholder="Enter HOD password" required>
-                                        <button type="button" class="pwd-toggle-btn"
-                                            onclick="toggleErpPassword('hodPassword', 'hodPwdIcon')" tabindex="-1"
-                                            aria-label="Show or hide HOD password">
-                                            <i class="bi bi-eye" id="hodPwdIcon"></i>
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <button type="submit" class="btn-erp-submit">
-                                    <i class="bi bi-calendar3-week-fill me-1"></i> Enter Timetable Portal
-                                </button>
-                            </form>
+                <!-- Panel 1: HOD Login -->
+                <div class="login-panel hod-panel is-active" id="panelHod" role="tabpanel" aria-labelledby="tabBtnHod">
+                    <form method="POST" autocomplete="on">
+                        <input type="hidden" name="login_role" value="hod">
+                        <div class="mb-3">
+                            <label for="hodUsername" class="erp-label">HOD ID / Username</label>
+                            <div class="glass-input-group">
+                                <span class="glass-input-icon"><i class="bi bi-person-badge-fill"></i></span>
+                                <input type="text" id="hodUsername" name="username" class="glass-input"
+                                    placeholder="Enter HOD username" required autofocus>
+                            </div>
                         </div>
 
-                        <!-- Panel 2: Faculty Login -->
-                        <div class="login-slide-panel faculty-panel" id="panelFaculty" role="tabpanel"
-                            aria-labelledby="tabBtnFaculty" inert>
-                            <form method="POST" autocomplete="on">
-                                <input type="hidden" name="login_role" value="faculty">
-                                <div class="mb-3">
-                                    <label for="facultyUsername" class="erp-label">Faculty ID / Initials</label>
-                                    <div class="glass-input-group">
-                                        <span class="glass-input-icon"><i class="bi bi-person-vcard-fill"></i></span>
-                                        <input type="text" id="facultyUsername" name="username" class="glass-input"
-                                            placeholder="e.g. FM, ASR or Faculty ID" required>
-                                    </div>
-                                </div>
-
-                                <div class="mb-4">
-                                    <label for="facultyPassword" class="erp-label">Password</label>
-                                    <div class="glass-input-group">
-                                        <span class="glass-input-icon"><i class="bi bi-key-fill"></i></span>
-                                        <input type="password" id="facultyPassword" name="password" class="glass-input"
-                                            placeholder="Enter faculty password" required>
-                                        <button type="button" class="pwd-toggle-btn"
-                                            onclick="toggleErpPassword('facultyPassword', 'facultyPwdIcon')"
-                                            tabindex="-1" aria-label="Show or hide faculty password">
-                                            <i class="bi bi-eye" id="facultyPwdIcon"></i>
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <button type="submit" class="btn-erp-submit btn-erp-faculty">
-                                    <i class="bi bi-box-arrow-in-right me-1"></i> Enter Faculty Portal
+                        <div class="mb-4">
+                            <label for="hodPassword" class="erp-label">Password</label>
+                            <div class="glass-input-group">
+                                <span class="glass-input-icon"><i class="bi bi-shield-lock-fill"></i></span>
+                                <input type="password" id="hodPassword" name="password" class="glass-input"
+                                    placeholder="Enter HOD password" required>
+                                <button type="button" class="pwd-toggle-btn"
+                                    onclick="toggleErpPassword('hodPassword', 'hodPwdIcon')" tabindex="-1"
+                                    aria-label="Show or hide HOD password">
+                                    <i class="bi bi-eye" id="hodPwdIcon"></i>
                                 </button>
-                            </form>
+                            </div>
                         </div>
 
-                    </div>
+                        <button type="submit" class="btn-erp-submit">
+                            <i class="bi bi-calendar3-week-fill me-1"></i> Enter Timetable Portal
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Panel 2: Faculty Login -->
+                <div class="login-panel faculty-panel" id="panelFaculty" role="tabpanel"
+                    aria-labelledby="tabBtnFaculty">
+                    <form method="POST" autocomplete="on">
+                        <input type="hidden" name="login_role" value="faculty">
+                        <div class="mb-3">
+                            <label for="facultyUsername" class="erp-label">Faculty ID / Initials</label>
+                            <div class="glass-input-group">
+                                <span class="glass-input-icon"><i class="bi bi-person-vcard-fill"></i></span>
+                                <input type="text" id="facultyUsername" name="username" class="glass-input"
+                                    placeholder="e.g. FM, ASR or Faculty ID" required>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="facultyPassword" class="erp-label">Password</label>
+                            <div class="glass-input-group">
+                                <span class="glass-input-icon"><i class="bi bi-key-fill"></i></span>
+                                <input type="password" id="facultyPassword" name="password" class="glass-input"
+                                    placeholder="Enter faculty password" required>
+                                <button type="button" class="pwd-toggle-btn"
+                                    onclick="toggleErpPassword('facultyPassword', 'facultyPwdIcon')" tabindex="-1"
+                                    aria-label="Show or hide faculty password">
+                                    <i class="bi bi-eye" id="facultyPwdIcon"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn-erp-submit btn-erp-faculty">
+                            <i class="bi bi-box-arrow-in-right me-1"></i> Enter Faculty Portal
+                        </button>
+                    </form>
                 </div>
 
                 <div class="card-security-note">
@@ -808,11 +821,10 @@
     </div>
 
     <script>
-        function switchLoginRole(role) {
+        function switchLoginRole(role, animate = true) {
             const isFaculty = (role === "faculty");
             const card = document.getElementById("glassLoginCard");
             const toggleTrack = document.getElementById("roleToggleTrack");
-            const slidesTrack = document.getElementById("loginSlidesTrack");
             const btnHod = document.getElementById("tabBtnHod");
             const btnFac = document.getElementById("tabBtnFaculty");
             const panelHod = document.getElementById("panelHod");
@@ -822,24 +834,27 @@
 
             card.classList.toggle("faculty-mode", isFaculty);
             toggleTrack.classList.toggle("faculty-active", isFaculty);
-            slidesTrack.classList.toggle("show-faculty", isFaculty);
 
             btnHod.classList.toggle("active", !isFaculty);
             btnHod.setAttribute("aria-selected", String(!isFaculty));
             btnFac.classList.toggle("active", isFaculty);
             btnFac.setAttribute("aria-selected", String(isFaculty));
 
-            panelHod.inert = isFaculty;
-            panelFac.inert = !isFaculty;
+            panelHod.classList.remove("is-active", "anim-from-left", "anim-from-right");
+            panelFac.classList.remove("is-active", "anim-from-left", "anim-from-right");
 
             if (isFaculty) {
+                panelFac.classList.add("is-active");
+                if (animate) panelFac.classList.add("anim-from-right");
                 titleEl.textContent = "Faculty Sign In";
                 subEl.textContent = "Shift II \u00B7 Individual Timetable & Leave Portal";
-                setTimeout(() => document.getElementById("facultyUsername")?.focus(), 220);
+                if (animate) document.getElementById("facultyUsername")?.focus();
             } else {
+                panelHod.classList.add("is-active");
+                if (animate) panelHod.classList.add("anim-from-left");
                 titleEl.textContent = "HOD Sign In";
                 subEl.textContent = "Shift II \u00B7 Timetable Administration";
-                setTimeout(() => document.getElementById("hodUsername")?.focus(), 220);
+                if (animate) document.getElementById("hodUsername")?.focus();
             }
         }
 
@@ -852,11 +867,11 @@
             icon.className = hidden ? "bi bi-eye-slash" : "bi bi-eye";
         }
 
-        // Preserve Faculty tab if redirected back with ?role=faculty or after a failed Faculty login POST
         document.addEventListener("DOMContentLoaded", () => {
-            const initialRole = "{{ request.form.get('login_role') or request.args.get('role', 'hod') }}";
+            const card = document.getElementById("glassLoginCard");
+            const initialRole = card ? card.dataset.initialRole : "hod";
             if (initialRole === "faculty") {
-                switchLoginRole("faculty");
+                switchLoginRole("faculty", false);
             }
         });
     </script>
