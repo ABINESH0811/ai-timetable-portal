@@ -57,118 +57,6 @@
         </div>
     </form>
 
-    {% if detected_import and detected_import.import_mode == 'full_timetable' %}
-    <!-- MODE 2: Full Department Timetable Preview & Inline Manual Editor -->
-    <hr class="my-3">
-    <form method="POST" id="fullImportForm" onsubmit="return packFullImportJson()">
-        <input type="hidden" name="action" value="apply_full_timetable_import">
-        <input type="hidden" name="full_slots_json" id="fullSlotsJson">
-
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-            <div>
-                <span class="fw-bold text-primary">Full Timetable Loaded: {{ detected_import.slots|length }}
-                    Slot(s)</span>
-                <span class="small text-muted ms-2">
-                    from {{ detected_import.filename }} ({{ detected_import.theory_count }} theory,
-                    <strong>{{ detected_import.lab_count }} lab</strong>, {{ detected_import.external_count }} external,
-                    {{ detected_import.elective_count }} GE/OE)
-                </span>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <input type="text" name="run_name" class="form-control form-control-sm" style="width: 240px;"
-                    value="Imported Timetable ({{ detected_import.filename }})" placeholder="Timetable Run Name"
-                    required>
-                <div class="form-check form-check-inline small m-0">
-                    <input class="form-check-input" type="checkbox" name="sync_fixed_slots" id="syncFixedChk" checked>
-                    <label class="form-check-label" for="syncFixedChk">Also lock Fixed &amp; Lab slots</label>
-                </div>
-                <button type="submit" class="btn btn-navy btn-sm">
-                    <i class="bi bi-check2-circle me-1"></i>Import &amp; Open Manual Editor
-                </button>
-            </div>
-        </div>
-
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-            <label for="fullCohortFilter" class="small fw-semibold text-muted mb-0">Filter Class:</label>
-            <select id="fullCohortFilter" class="form-select form-select-sm" style="width: auto;"
-                onchange="filterFullImportClass(this.value)">
-                <option value="ALL">All Classes ({{ detected_import.cohorts|length }})</option>
-                {% for coh in detected_import.cohorts %}
-                <option value="{{ coh }}">{{ coh }}</option>
-                {% endfor %}
-            </select>
-            <span class="small text-muted">Edit any subject, type, or staff below—or import straight to <strong>AI
-                    Timetable</strong> for grid tap-to-swap edits.</span>
-        </div>
-
-        <div class="table-responsive" style="max-height: 380px; overflow-y: auto;">
-            <table class="table table-sm align-middle mb-0" id="fullImportTable">
-                <thead class="table-light sticky-top">
-                    <tr>
-                        <th style="width: 36px;">Use</th>
-                        <th>Class</th>
-                        <th>Slot</th>
-                        <th style="min-width: 140px;">Subject</th>
-                        <th style="width: 120px;">Type</th>
-                        <th style="min-width: 155px;">Lead Staff</th>
-                        <th style="min-width: 145px;">Co-Staff / Lab Assist</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for s in detected_import.slots %}
-                    <tr data-cohort="{{ s.cohort_label }}" data-ptype="{{ s.program_type }}"
-                        data-year="{{ s.year_of_study }}" data-sec="{{ s.section }}" data-day="{{ s.day_order }}"
-                        data-hour="{{ s.hour_slot }}">
-                        <td>
-                            <input type="checkbox" class="form-check-input full-row-chk" checked>
-                        </td>
-                        <td class="small fw-semibold text-nowrap">{{ s.cohort_label }}</td>
-                        <td class="text-nowrap">
-                            <span class="badge bg-light text-dark border">Day {{ s.day_label }} &middot; H{{ s.hour_slot
-                                }}</span>
-                        </td>
-                        <td>
-                            <input type="text" class="form-control form-control-sm full-subj"
-                                value="{{ s.subject_label }}">
-                        </td>
-                        <td>
-                            <select class="form-select form-select-sm full-type">
-                                <option value="theory" {% if s.slot_type=='theory' %}selected{% endif %}>Theory</option>
-                                <option value="lab" {% if s.slot_type=='lab' %}selected{% endif %}>Fixed Lab</option>
-                                <option value="elective" {% if s.slot_type=='elective' %}selected{% endif %}>GE / OE
-                                </option>
-                                <option value="external" {% if s.slot_type=='external' %}selected{% endif %}>External
-                                </option>
-                            </select>
-                        </td>
-                        <td>
-                            <select class="form-select form-select-sm full-lead">
-                                <option value="">— None / External —</option>
-                                {% for f in faculty_list %}
-                                <option value="{{ f.initials }}" {% if s.lead_initials and
-                                    f.initials|upper==s.lead_initials|upper %}selected{% endif %}>
-                                    {{ f.initials }} — {{ f.name }}
-                                </option>
-                                {% endfor %}
-                            </select>
-                        </td>
-                        <td>
-                            <select class="form-select form-select-sm full-assist">
-                                <option value="">— None —</option>
-                                {% for f in faculty_list %}
-                                <option value="{{ f.initials }}" {% if s.assist_initials and
-                                    f.initials|upper==s.assist_initials|upper %}selected{% endif %}>
-                                    {{ f.initials }} — {{ f.name }}
-                                </option>
-                                {% endfor %}
-                            </select>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </form>
 
     {% if detected_import and detected_import.import_mode != 'full_timetable' %}
     <!-- MODE 1: Fixed Slots Only (Labs, External & GE/OE) -->
@@ -896,6 +784,20 @@
     </div>
 </div>
 
+{% if detected_import and detected_import.import_mode == 'full_timetable' %}
+{% set ns = namespace(faculty=[], classes=[]) %}
+{% for f in faculty_list %}
+{% set _ = ns.faculty.append({'initials': f.initials, 'name': f.name}) %}
+{% endfor %}
+{% for c in classes %}
+{% set _ = ns.classes.append({'display_name': c.display_name, 'program_type': c.program_type, 'year_of_study':
+c.year_of_study, 'section': c.section or ''}) %}
+{% endfor %}
+{% set full_payload = {'faculty': ns.faculty, 'classes': ns.classes, 'slots': detected_import.slots, 'cohorts':
+detected_import.cohorts} %}
+<script id="fullImportData" type="application/json">{{ full_payload | tojson }}</script>
+{% endif %}
+
 <script>
     function toggleLabAssistFields() {
         const isLabChk = document.getElementById("addIsLab");
@@ -964,36 +866,23 @@
         }
     }
 
-    {% if detected_import and detected_import.import_mode == 'full_timetable' %}
-    <script>
-        const FULL_DAY_LABELS = ["A", "B", "C", "D", "E", "F"];
-        const FULL_FACULTY = [
-        {% for f in faculty_list %}
-        {initials: {{ f.initials | tojson }}, name: {{ f.name | tojson }} }{% if not loop.last %},{% endif %}
-        {% endfor %}
-        ];
-        const FULL_CLASSES_META = [
-        {% for c in classes %}
-        {
-            display_name: {{ c.display_name | tojson }},
-        program_type: {{ c.program_type | tojson }},
-        year_of_study: {{ c.year_of_study | tojson }},
-        section: {{ (c.section or '') | tojson}}
-    }{% if not loop.last %},{% endif %}
-        {% endfor %}
-        ];
-        const FULL_RAW_SLOTS = {{ detected_import.slots | tojson }};
-        const FULL_COHORT_ORDER = {{ detected_import.cohorts | tojson }};
+    // Full Department Timetable Grid Editor (Mode 2)
+    const _fullDataEl = document.getElementById("fullImportData");
+    const _fullPayload = _fullDataEl ? JSON.parse(_fullDataEl.textContent) : null;
+    const FULL_DAY_LABELS = ["A", "B", "C", "D", "E", "F"];
+    const FULL_FACULTY = _fullPayload ? _fullPayload.faculty : [];
+    const FULL_CLASSES_META = _fullPayload ? _fullPayload.classes : [];
+    const FULL_RAW_SLOTS = _fullPayload ? _fullPayload.slots : [];
+    const FULL_COHORT_ORDER = _fullPayload ? _fullPayload.cohorts : [];
 
-// In-memory store keyed by cohort_label -> {meta, grid[0..5][1..5] }
-        const fullStore = { };
-        let activeFullCohort = FULL_COHORT_ORDER[0] || "";
+    const fullStore = {};
+    let activeFullCohort = FULL_COHORT_ORDER[0] || "";
 
-        function _esc(str) {
-    return String(str || "")
-        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
+    function _esc(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
 
     function _inferFullSlotType(subject, lead) {
         const s = (subject || "").trim();
@@ -1022,6 +911,8 @@
     }
 
     function initFullTimetableBrowser() {
+        if (!_fullPayload) return;
+
         FULL_COHORT_ORDER.forEach(coh => {
             const sample = FULL_RAW_SLOTS.find(s => s.cohort_label === coh);
             if (!sample) return;
@@ -1084,20 +975,20 @@
             const st = _cohortStats(coh);
             const isActive = (coh === activeFullCohort);
             return `
-            <button type="button"
-                class="list-group-item list-group-item-action border-0 rounded-2 px-2 py-2 mb-1 text-start ${isActive ? 'bg-primary-subtle' : ''}"
-                onclick="selectFullCohort('${_esc(coh)}')">
-                <div class="d-flex justify-content-between align-items-center">
-                    <span class="fw-bold small ${isActive ? 'text-primary' : 'text-dark'}">${_esc(entry.meta.display_name)}</span>
-                    <span class="badge ${st.total === 30 ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning-emphasis'}" style="font-size: 0.68rem;">
-                        ${st.total}/30
-                    </span>
-                </div>
-                <div class="text-muted" style="font-size: 0.72rem;">
-                    ${_esc(coh)} &middot; ${st.labs} Lab${st.labs === 1 ? '' : 's'}
-                </div>
-            </button>
-        `;
+                <button type="button"
+                    class="list-group-item list-group-item-action border-0 rounded-2 px-2 py-2 mb-1 text-start ${isActive ? 'bg-primary-subtle' : ''}"
+                    onclick="selectFullCohort('${_esc(coh)}')">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="fw-bold small ${isActive ? 'text-primary' : 'text-dark'}">${_esc(entry.meta.display_name)}</span>
+                        <span class="badge ${st.total === 30 ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning-emphasis'}" style="font-size: 0.68rem;">
+                            ${st.total}/30
+                        </span>
+                    </div>
+                    <div class="text-muted" style="font-size: 0.72rem;">
+                        ${_esc(coh)} &middot; ${st.labs} Lab${st.labs === 1 ? '' : 's'}
+                    </div>
+                </button>
+            `;
         }).join("");
     }
 
@@ -1132,23 +1023,23 @@
                 const cell = entry.grid[d][h];
                 const bg = _cellBgClass(cell.slot_type);
                 rowsHtml += `
-                <td class="p-1 ${bg}" id="fullCell_${d}_${h}">
-                    <input type="text"
-                        value="${_esc(cell.subject_label)}"
-                        list="fixedHints"
-                        placeholder="Open"
-                        oninput="onFullCellChange(${d}, ${h}, 'subject_label', this.value)"
-                        class="form-control form-control-sm text-center border-0 bg-transparent fw-semibold mb-1">
-                    <select onchange="onFullCellChange(${d}, ${h}, 'lead_initials', this.value)"
-                        class="form-select form-select-sm py-0 text-muted mb-1" style="font-size: 0.72rem;">
-                        ${_buildFacultyOptions(cell.lead_initials, "External / None", "")}
-                    </select>
-                    <select onchange="onFullCellChange(${d}, ${h}, 'assist_initials', this.value)"
-                        class="form-select form-select-sm py-0 text-info-emphasis" style="font-size: 0.68rem;">
-                        ${_buildFacultyOptions(cell.assist_initials, "+ Lab Assist", "+ ")}
-                    </select>
-                </td>
-            `;
+                    <td class="p-1 ${bg}" id="fullCell_${d}_${h}">
+                        <input type="text"
+                            value="${_esc(cell.subject_label)}"
+                            list="fixedHints"
+                            placeholder="Open"
+                            oninput="onFullCellChange(${d}, ${h}, 'subject_label', this.value)"
+                            class="form-control form-control-sm text-center border-0 bg-transparent fw-semibold mb-1">
+                        <select onchange="onFullCellChange(${d}, ${h}, 'lead_initials', this.value)"
+                            class="form-select form-select-sm py-0 text-muted mb-1" style="font-size: 0.72rem;">
+                            ${_buildFacultyOptions(cell.lead_initials, "External / None", "")}
+                        </select>
+                        <select onchange="onFullCellChange(${d}, ${h}, 'assist_initials', this.value)"
+                            class="form-select form-select-sm py-0 text-info-emphasis" style="font-size: 0.68rem;">
+                            ${_buildFacultyOptions(cell.assist_initials, "+ Lab Assist", "+ ")}
+                        </select>
+                    </td>
+                `;
             }
             rowsHtml += `</tr>`;
         }
@@ -1213,8 +1104,19 @@
         return true;
     }
 
-    document.addEventListener("DOMContentLoaded", initFullTimetableBrowser);
-</script>
-{% endif %}
+    document.addEventListener("DOMContentLoaded", () => {
+        toggleLabAssistFields();
+        updatePdfImportModeUI();
+        initFullTimetableBrowser();
+
+        document.getElementById("pdfImportSubmitBtn")?.closest("form")?.addEventListener("submit", function () {
+            const btn = document.getElementById("pdfImportSubmitBtn");
+            const mode = document.getElementById("pdfImportMode")?.value;
+            btn.disabled = true;
+            btn.innerHTML = mode === "full_timetable"
+                ? '<span class="spinner-border spinner-border-sm me-1"></span>Loading Timetable...'
+                : '<span class="spinner-border spinner-border-sm me-1"></span>Detecting Fixed Slots...';
+        });
+    });
 </script>
 {% endblock %}
