@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+{% block title %}Free Staff & Substitution Finder{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-1" style="color: var(--navy);">Free Staff &amp; Substitution Finder</h3>
+        <div class="text-muted small">
+            Find available department faculty for any Day Order &amp; Hour across regular classes, fixed slots, and
+            cross-department duties.
+        </div>
+    </div>
+    {% if latest_run %}
+    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2">
+        <i class="bi bi-check-circle me-1"></i>Synced with Timetable Run #{{ latest_run.id }}
+    </span>
+    {% else %}
+    <a href="{{ url_for('timetable') }}" class="btn btn-warning btn-sm">
+        <i class="bi bi-exclamation-triangle me-1"></i>Generate a Timetable First
+    </a>
+    {% endif %}
+</div>
+
+<!-- Filter Bar -->
+<div class="card-soft p-3 px-4 mb-4">
+    <form method="GET" class="row g-2 align-items-end">
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold mb-1">Day Order</label>
+            <select name="day" class="form-select form-select-sm" onchange="this.form.submit()">
+                {% for d in range(6) %}
+                <option value="{{ d }}" {% if selected_day==d %}selected{% endif %}>Day {{ day_labels[d] }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold mb-1">Hour</label>
+            <select name="hour" class="form-select form-select-sm" onchange="this.form.submit()">
+                {% for h in [1, 2, 3, 4, 5] %}
+                <option value="{{ h }}" {% if selected_hour==h %}selected{% endif %}>Hour {{ h }} (H{{ h }})</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold mb-1">Stream Filter</label>
+            <select name="stream" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="All" {% if stream_filter=='All' %}selected{% endif %}>All Streams</option>
+                <option value="Commerce" {% if stream_filter=='Commerce' %}selected{% endif %}>Commerce (+Hybrid)
+                </option>
+                <option value="Computer" {% if stream_filter=='Computer' %}selected{% endif %}>Computer (+Hybrid)
+                </option>
+                <option value="Hybrid" {% if stream_filter=='Hybrid' %}selected{% endif %}>Hybrid Only</option>
+            </select>
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Faculty on Leave (Full-Day Plan — Optional)</label>
+            <select name="absent_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">— Quick Hour Lookup Only —</option>
+                {% for f in faculty_list %}
+                <option value="{{ f.id }}" {% if absent_faculty and absent_faculty.id==f.id %}selected{% endif %}>
+                    {{ f.initials }} — {{ f.name }} ({{ f.stream }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-navy btn-sm w-100">
+                <i class="bi bi-search me-1"></i>Check Free Staff
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Full-Day Leave Coverage Card (Shown when an Absent Faculty is selected) -->
+{% if absent_faculty %}
+<div class="card-soft p-4 mb-4 border-start border-4 border-primary">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <h5 class="fw-bold mb-0" style="color: var(--navy);">
+                <i class="bi bi-person-dash text-danger me-2"></i>Leave Coverage: {{ absent_faculty.name }} ({{
+                absent_faculty.initials }}) — Day {{ day_labels[selected_day] }}
+            </h5>
+            <div class="small text-muted">Pick a free substitute for each affected hour and copy the substitution notice
+                below.</div>
+        </div>
+        {% if leave_plan %}
+        <button type="button" class="btn btn-soft btn-sm" onclick="copySubstitutionSlip()">
+            <i class="bi bi-clipboard-check me-1"></i>Copy Substitution Notice
+        </button>
+        {% endif %}
+    </div>
+
+    {% if leave_plan %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0" id="leavePlanTable"
+            data-day="Day {{ day_labels[selected_day] }}"
+            data-absent="{{ absent_faculty.initials }} — {{ absent_faculty.name }}">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 90px;">Hour</th>
+                    <th>Affected Class / Duty</th>
+                    <th style="min-width: 280px;">Allot Free Substitute (Ranked Best First)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in leave_plan %}
+                <tr>
+                    <td><span class="badge bg-primary-subtle text-primary px-2 py-1">Hour {{ item.hour }}</span></td>
+                    <td class="fw-semibold duty-cell">{{ item.duties|join(' | ') }}</td>
+                    <td>
+                        <select class="form-select form-select-sm sub-select" data-hour="H{{ item.hour }}">
+                            <option value="">— Select Substitute ({{ item.candidates|length }} free) —</option>
+                            {% for c in item.candidates %}
+                            <option value="{{ c.faculty.initials }} — {{ c.faculty.name }}">
+                                {{ c.faculty.initials }} — {{ c.faculty.name }} ({{ c.faculty.stream }} &middot; Today:
+                                {{ c.today_hours }}/5 &middot; Cycle: {{ c.total_load }}/{{ c.faculty.max_hours }}{% if
+                                c.would_make_3_streak %} &middot; 3-in-a-row{% endif %})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div id="copyFeedback" class="small text-success fw-semibold mt-2 d-none">
+        <i class="bi bi-check2 me-1"></i>Substitution summary copied to clipboard!
+    </div>
+    {% else %}
+    <div class="alert alert-success mb-0 py-2 small">
+        <i class="bi bi-check-circle me-1"></i>{{ absent_faculty.name }} ({{ absent_faculty.initials }}) has no
+        scheduled classes or external duties on Day {{ day_labels[selected_day] }}. No substitutions needed.
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+<!-- Single-Hour Free vs Busy Split View -->
+<div class="row g-4">
+    <!-- Free Staff Panel -->
+    <div class="col-lg-7">
+        <div class="card-soft p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0 text-success">
+                    <i class="bi bi-person-check-fill me-2"></i>Free Staff — Day {{ day_labels[selected_day] }} &middot;
+                    Hour {{ selected_hour }}
+                </h5>
+                <span class="badge bg-success rounded-pill px-3 py-2">{{ free_staff|length }} Available</span>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Staff</th>
+                            <th>Stream</th>
+                            <th class="text-center">Today (Day {{ day_labels[selected_day] }})</th>
+                            <th class="text-center">Cycle Load</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in free_staff %}
+                        <tr>
+                            <td>
+                                <span class="badge bg-primary-subtle text-primary me-1">{{ r.faculty.initials }}</span>
+                                <span class="fw-semibold">{{ r.faculty.name }}</span>
+                                <div class="small text-muted">{{ r.faculty.designation }}</div>
+                            </td>
+                            <td>
+                                <span class="badge rounded-pill badge-stream-{{ r.faculty.stream|lower }}">
+                                    {{ r.faculty.stream }}
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                <span class="fw-bold">{{ r.today_hours }} / 5</span>
+                                {% if r.today_schedule %}
+                                <div class="text-muted" style="font-size: 0.72rem;">
+                                    Busy: H{{ r.today_schedule|join(', H') }}
+                                </div>
+                                {% else %}
+                                <div class="text-success" style="font-size: 0.72rem;">Free all day</div>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                <span
+                                    class="badge {% if r.total_load >= r.faculty.max_hours %}bg-warning-subtle text-warning-emphasis{% else %}bg-light text-dark border{% endif %}">
+                                    {{ r.total_load }} / {{ r.faculty.max_hours }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if r.would_make_3_streak %}
+                                <span class="badge bg-warning-subtle text-warning-emphasis"
+                                    title="Taking this hour creates 3 consecutive teaching hours">
+                                    3-in-a-row
+                                </span>
+                                {% else %}
+                                <span class="badge bg-success-subtle text-success">Best Fit</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">
+                                No free faculty found for Day {{ day_labels[selected_day] }} Hour {{ selected_hour }}{%
+                                if stream_filter != 'All' %} in {{ stream_filter }} stream (try switching Stream Filter
+                                to All){% endif %}.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Busy Staff Panel -->
+    <div class="col-lg-5">
+        <div class="card-soft p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0 text-secondary">
+                    <i class="bi bi-calendar-event me-2"></i>Engaged Staff
+                </h5>
+                <span class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-2">{{ busy_staff|length }}
+                    Busy</span>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Staff</th>
+                            <th>Assigned Class / Duty</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in busy_staff %}
+                        <tr>
+                            <td class="text-nowrap">
+                                <span class="badge bg-light text-dark border me-1">{{ b.faculty.initials }}</span>
+                                <span class="small fw-semibold">{{ b.faculty.name }}</span>
+                            </td>
+                            <td class="small text-muted">
+                                {% for d in b.duties %}
+                                <div>{{ d }}</div>
+                                {% endfor %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="2" class="text-center text-muted small py-4">
+                                No staff are busy in Day {{ day_labels[selected_day] }} Hour {{ selected_hour }}.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function copySubstitutionSlip() {
+        const tbl = document.getElementById("leavePlanTable");
+        if (!tbl) return;
+        const lines = [
+            `Substitution Plan — ${tbl.dataset.day}`,
+            `Faculty on Leave: ${tbl.dataset.absent}`,
+            "----------------------------------------"
+        ];
+        tbl.querySelectorAll("tbody tr").forEach(tr => {
+            const duty = tr.querySelector(".duty-cell").textContent.trim();
+            const sel = tr.querySelector(".sub-select");
+            const hr = sel.dataset.hour;
+            const sub = sel.value || "[Not yet assigned]";
+            lines.push(`${hr} | ${duty}  -->  Sub: ${sub}`);
+        });
+        navigator.clipboard.writeText(lines.join("\n")).then(() => {
+            const fb = document.getElementById("copyFeedback");
+            if (fb) {
+                fb.classList.remove("d-none");
+                setTimeout(() => fb.classList.add("d-none"), 3000);
+            }
+        });
+    }
+</script>
+{% endblock %}

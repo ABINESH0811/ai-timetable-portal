@@ -949,6 +949,180 @@ def timetable():
         audit=audit,
     )
 
+@app.route("/substitutions")
+@login_required
+def substitutions():
+    import re
+
+    day_labels = ["A", "B", "C", "D", "E", "F"]
+    selected_day = request.args.get("day", default=0, type=int)
+    selected_hour = request.args.get("hour", default=1, type=int)
+    stream_filter = (request.args.get("stream", default="All") or "All").strip()
+    absent_id = request.args.get("absent_id", type=int)
+
+    selected_day = selected_day if 0 <= selected_day <= 5 else 0
+    selected_hour = selected_hour if 1 <= selected_hour <= 5 else 1
+
+    active_faculty = Faculty.query.filter_by(is_active=True).order_by(Faculty.initials).all()
+    fac_by_id = {f.id: f for f in active_faculty}
+    class_by_id = {c.id: c.display_name for c in AcademicClass.query.all()}
+
+    latest_run = TimetableRun.query.order_by(TimetableRun.id.desc()).first()
+
+    busy_map = defaultdict(list)       # (day, hour, INI) -> [duty descriptions]
+    day_hours_map = defaultdict(set)   # (day, INI) -> {1, 2, ...}
+    cycle_slots_map = defaultdict(set) # INI -> {(day, hour), ...}
+
+    def _split_initials(raw):
+        if not raw:
+            return []
+        return [tok.strip().upper() for tok in re.split(r"[+,/\s]+", raw) if tok.strip()]
+
+    # 1. Generated timetable slots (handles both theory "ASR" and lab "FM+VF")
+    if latest_run:
+        run_slots = TimetableSlot.query.filter_by(run_id=latest_run.id).all()
+        for slot in run_slots:
+            cls_name = class_by_id.get(slot.class_id, f"Class #{slot.class_id}")
+            desc = f"{cls_name} — {slot.subject_label}" + (" (Lab)" if slot.is_lab else "")
+            for ini in _split_initials(slot.faculty_initials):
+                key = (slot.day_order, slot.hour_slot, ini)
+                if desc not in busy_map[key]:
+                    busy_map[key].append(desc)
+                day_hours_map[(slot.day_order, ini)].add(slot.hour_slot)
+                cycle_slots_map[ini].add((slot.day_order, slot.hour_slot))
+
+    # 2. Pre-locked fixed slots assigned to department staff (safety net if edited after generation)
+    for fs in FixedSlot.query.filter(FixedSlot.faculty_id.isnot(None)).all():
+        fac = fac_by_id.get(fs.faculty_id)
+        if not fac:
+            continue
+        ini = fac.initials.upper()
+        cls_name = class_by_id.get(fs.class_id, f"Class #{fs.class_id}")
+        key = (fs.day_order, fs.hour_slot, ini)
+        if not any(cls_name in item for item in busy_map[key]):
+            busy_map[key].append(f"{cls_name} — {fs.subject_label} (Fixed)")
+        day_hours_map[(fs.day_order, ini)].add(fs.hour_slot)
+        cycle_slots_map[ini].add((fs.day_order, fs.hour_slot))
+
+    # 3. Cross-department external duties (e.g., BCA Theory / BCA Lab)
+    ext_query = FacultyExternalDuty.query
+    run_ay = getattr(latest_run, "academic_year", None)
+    run_sem = getattr(latest_run, "semester_type", None)
+    if run_ay and run_sem:
+        ext_query = ext_query.filter_by(academic_year=run_ay, semester_type=run_sem)
+
+    for duty in ext_query.all():
+        fac = fac_by_id.get(duty.faculty_id)
+        if not fac:
+            continue
+        ini = fac.initials.upper()
+        desc = f"External Duty — {duty.label}"
+        key = (duty.day_order, duty.hour_slot, ini)
+        if desc not in busy_map[key]:
+            busy_map[key].append(desc)
+        day_hours_map[(duty.day_order, ini)].add(duty.hour_slot)
+        cycle_slots_map[ini].add((duty.day_order, duty.hour_slot))
+
+    def _build_slot_availability(day_idx, hr, preferred_stream="All", exclude_ini=None):
+        free_list = []
+        busy_list = []
+
+        for f in active_faculty:
+            ini = f.initials.upper()
+            if exclude_ini and ini == exclude_ini:
+                continue
+
+            duties = busy_map.get((day_idx, hr, ini), [])
+            today_set = day_hours_map.get((day_idx, ini), set())
+            total_load = len(cycle_slots_map.get(ini, set()))
+
+            if duties:
+                busy_list.append({
+                    "faculty": f,
+                    "duties": duties,
+                    "today_hours": len(today_set),
+                    "total_load": total_load,
+                })
+            else:
+                # Filter by stream if requested (Hybrid matches both Commerce & Computer)
+                if preferred_stream != "All":
+                    if f.stream.lower() not in {preferred_stream.lower(), "hybrid"}:
+                        continue
+
+                # Check if taking this hour creates 3 consecutive teaching hours
+                prev_busy = (hr - 1) in today_set
+                next_busy = (hr + 1) in today_set
+                prev2_busy = (hr - 2) in today_set
+                next2_busy = (hr + 2) in today_set
+                would_make_3_streak = (
+                    (prev_busy and next_busy)
+                    or (prev_busy and prev2_busy)
+                    or (next_busy and next2_busy)
+                )
+                same_stream = (
+                    preferred_stream != "All"
+                    and f.stream.lower() == preferred_stream.lower()
+                )
+
+                free_list.append({
+                    "faculty": f,
+                    "today_hours": len(today_set),
+                    "total_load": total_load,
+                    "would_make_3_streak": would_make_3_streak,
+                    "same_stream": same_stream,
+                    "today_schedule": sorted(today_set),
+                })
+
+        # Rank best substitutes first: exact stream -> no 3-streak -> fewest today -> fewest cycle
+        free_list.sort(key=lambda r: (
+            0 if r["same_stream"] else 1,
+            1 if r["would_make_3_streak"] else 0,
+            r["today_hours"],
+            r["total_load"],
+            r["faculty"].initials,
+        ))
+        busy_list.sort(key=lambda r: r["faculty"].initials)
+        return free_list, busy_list
+
+    # Single-hour lookup
+    free_staff, busy_staff = _build_slot_availability(
+        selected_day, selected_hour, preferred_stream=stream_filter
+    )
+
+    # Full-day leave coverage plan (when an absent faculty member is chosen)
+    absent_faculty = fac_by_id.get(absent_id) if absent_id else None
+    leave_plan = []
+    if absent_faculty:
+        absent_ini = absent_faculty.initials.upper()
+        for hr in range(1, 6):
+            duties = busy_map.get((selected_day, hr, absent_ini), [])
+            if not duties:
+                continue
+            candidates, _ = _build_slot_availability(
+                selected_day, hr,
+                preferred_stream=stream_filter,
+                exclude_ini=absent_ini,
+            )
+            leave_plan.append({
+                "hour": hr,
+                "duties": duties,
+                "candidates": candidates,
+            })
+
+    return render_template(
+        "substitutions.html",
+        latest_run=latest_run,
+        day_labels=day_labels,
+        selected_day=selected_day,
+        selected_hour=selected_hour,
+        stream_filter=stream_filter,
+        faculty_list=active_faculty,
+        absent_faculty=absent_faculty,
+        free_staff=free_staff,
+        busy_staff=busy_staff,
+        leave_plan=leave_plan,
+    )
+
 
 @app.route("/api/timetable/<int:run_id>/swap", methods=["POST"])
 @login_required
