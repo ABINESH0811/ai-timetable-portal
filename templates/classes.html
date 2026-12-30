@@ -170,7 +170,7 @@
         </div>
     </form>
 
-    {% elif detected_import %}
+    {% if detected_import and detected_import.import_mode != 'full_timetable' %}
     <!-- MODE 1: Fixed Slots Only (Labs, External & GE/OE) -->
     <hr class="my-3">
     <form method="POST">
@@ -297,6 +297,109 @@
     </form>
     {% endif %}
 </div>
+
+{% if detected_import and detected_import.import_mode == 'full_timetable' %}
+<!-- MODE 2: Full Department Timetable Editor (Left Class Browser + Right 6x5 Grid) -->
+<form method="POST" id="fullImportForm" onsubmit="return packFullImportJson()" class="mb-4">
+    <input type="hidden" name="action" value="apply_full_timetable_import">
+    <input type="hidden" name="full_slots_json" id="fullSlotsJson">
+
+    <div class="row g-4">
+        <!-- Left Sidebar: Browse Imported Classes -->
+        <div class="col-lg-3">
+            <div class="card-soft p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+                    <span class="small fw-bold text-uppercase text-muted">
+                        Imported Classes ({{ detected_import.cohorts|length }})
+                    </span>
+                    <span class="badge bg-primary-subtle text-primary">PDF</span>
+                </div>
+                <div class="list-group list-group-flush" id="fullImportClassList"></div>
+            </div>
+        </div>
+
+        <!-- Right Panel: Header Stats + 6x5 Editable Timetable Grid -->
+        <div class="col-lg-9">
+            <!-- Selected Class Header Bar (matching Classes & Pre-Lock layout) -->
+            <div class="card-soft p-3 px-4 mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h5 class="fw-bold mb-0" id="fullActiveClassTitle" style="color: var(--navy);">—</h5>
+                        <div class="small text-muted">
+                            Imported from <strong>{{ detected_import.filename }}</strong> &middot; Edit any period
+                            directly before saving
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <span class="badge rounded-pill bg-secondary-subtle text-secondary px-3 py-2"
+                            id="fullStatFixed">Fixed/Lab: 0 hrs</span>
+                        <span class="badge rounded-pill bg-primary-subtle text-primary px-3 py-2"
+                            id="fullStatTheory">Theory: 0 hrs</span>
+                        <span class="badge rounded-pill bg-success text-white px-3 py-2" id="fullStatTotal">Total: 0 /
+                            30</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6x5 Editable Timetable Grid Card -->
+            <div class="card-soft p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                    <div>
+                        <h5 class="fw-bold mb-0">
+                            <i class="bi bi-table text-primary me-2"></i>Full Timetable Grid (Manual Edit Mode)
+                        </h5>
+                        <div class="small text-muted">
+                            Click any class on the left to browse. All edits across all classes are preserved until you
+                            click <strong>Import Timetable</strong>.
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1 small">
+                        <span class="badge tt-cell-fixed text-dark border">External</span>
+                        <span class="badge bg-warning-subtle text-warning-emphasis border">GE / OE</span>
+                        <span class="badge bg-info-subtle text-info-emphasis border">Fixed Lab</span>
+                        <span class="badge bg-white text-dark border">Theory</span>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-bordered align-middle text-center mb-3">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 60px;">Day</th>
+                                <th>Hour 1</th>
+                                <th>Hour 2</th>
+                                <th>Hour 3</th>
+                                <th>Hour 4</th>
+                                <th>Hour 5</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fullImportGridBody"></tbody>
+                    </table>
+                </div>
+
+                <!-- Save / Import Action Bar -->
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pt-2 border-top">
+                    <div class="d-flex flex-wrap align-items-center gap-3">
+                        <input type="text" name="run_name" class="form-control form-control-sm" style="width: 260px;"
+                            value="Imported Timetable ({{ detected_import.filename }})" placeholder="Timetable Run Name"
+                            required>
+                        <div class="form-check m-0">
+                            <input class="form-check-input" type="checkbox" name="sync_fixed_slots" id="syncFixedChk"
+                                checked>
+                            <label class="form-check-label small fw-semibold" for="syncFixedChk">
+                                Also sync Fixed &amp; Lab periods into Pre-Lock
+                            </label>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-navy btn-sm px-4">
+                        <i class="bi bi-check2-circle me-1"></i>Import All Classes &amp; Open Timetable
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+{% endif %}
 
 <div class="row g-4">
     <!-- Left Sidebar: Active Classes + Add Section -->
@@ -861,44 +964,257 @@
         }
     }
 
-    function filterFullImportClass(cohort) {
-        document.querySelectorAll("#fullImportTable tbody tr").forEach(tr => {
-            const show = (cohort === "ALL" || tr.dataset.cohort === cohort);
-            tr.classList.toggle("d-none", !show);
+    {% if detected_import and detected_import.import_mode == 'full_timetable' %}
+    <script>
+        const FULL_DAY_LABELS = ["A", "B", "C", "D", "E", "F"];
+        const FULL_FACULTY = [
+        {% for f in faculty_list %}
+        {initials: {{ f.initials | tojson }}, name: {{ f.name | tojson }} }{% if not loop.last %},{% endif %}
+        {% endfor %}
+        ];
+        const FULL_CLASSES_META = [
+        {% for c in classes %}
+        {
+            display_name: {{ c.display_name | tojson }},
+        program_type: {{ c.program_type | tojson }},
+        year_of_study: {{ c.year_of_study | tojson }},
+        section: {{ (c.section or '') | tojson}}
+    }{% if not loop.last %},{% endif %}
+        {% endfor %}
+        ];
+        const FULL_RAW_SLOTS = {{ detected_import.slots | tojson }};
+        const FULL_COHORT_ORDER = {{ detected_import.cohorts | tojson }};
+
+// In-memory store keyed by cohort_label -> {meta, grid[0..5][1..5] }
+        const fullStore = { };
+        let activeFullCohort = FULL_COHORT_ORDER[0] || "";
+
+        function _esc(str) {
+    return String(str || "")
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+    function _inferFullSlotType(subject, lead) {
+        const s = (subject || "").trim();
+        if (!s) return "";
+        if (/\blab\b|lab[\s\-_]+|\bpractical\b/i.test(s)) return "lab";
+        if (/^\s*(ge(?:[\s\-][a-z0-9]+)?|oe(?:[\s\-][a-z0-9]+)?|generic\s+elective|open\s+elective|nme)\b/i.test(s)) return "elective";
+        if (!lead || /\b(tamil|english|allied\s*math|evs|he|religion|ethics)\b/i.test(s)) return "external";
+        return "theory";
+    }
+
+    function _cellBgClass(stype) {
+        if (stype === "lab") return "bg-info-subtle";
+        if (stype === "elective") return "bg-warning-subtle";
+        if (stype === "external") return "tt-cell-fixed";
+        if (stype === "theory") return "bg-white";
+        return "";
+    }
+
+    function _resolveDisplayName(meta) {
+        const match = FULL_CLASSES_META.find(c =>
+            c.program_type.toUpperCase() === meta.program_type.toUpperCase() &&
+            Number(c.year_of_study) === Number(meta.year_of_study) &&
+            (!meta.section || c.section.toUpperCase() === meta.section.toUpperCase())
+        );
+        return match ? match.display_name : meta.cohort_label;
+    }
+
+    function initFullTimetableBrowser() {
+        FULL_COHORT_ORDER.forEach(coh => {
+            const sample = FULL_RAW_SLOTS.find(s => s.cohort_label === coh);
+            if (!sample) return;
+            const meta = {
+                cohort_label: coh,
+                program_type: sample.program_type,
+                year_of_study: sample.year_of_study,
+                section: sample.section || "",
+            };
+            meta.display_name = _resolveDisplayName(meta);
+
+            const grid = {};
+            for (let d = 0; d < 6; d++) {
+                grid[d] = {};
+                for (let h = 1; h <= 5; h++) {
+                    grid[d][h] = { subject_label: "", lead_initials: "", assist_initials: "", slot_type: "" };
+                }
+            }
+            fullStore[coh] = { meta, grid };
         });
+
+        FULL_RAW_SLOTS.forEach(s => {
+            const entry = fullStore[s.cohort_label];
+            if (!entry) return;
+            entry.grid[s.day_order][s.hour_slot] = {
+                subject_label: s.subject_label || "",
+                lead_initials: (s.lead_initials || "").toUpperCase(),
+                assist_initials: (s.assist_initials || "").toUpperCase(),
+                slot_type: s.slot_type || _inferFullSlotType(s.subject_label, s.lead_initials),
+            };
+        });
+
+        renderFullSidebar();
+        if (activeFullCohort) renderFullGrid(activeFullCohort);
+    }
+
+    function _cohortStats(coh) {
+        const g = fullStore[coh].grid;
+        let fixed = 0, theory = 0, labs = 0;
+        for (let d = 0; d < 6; d++) {
+            for (let h = 1; h <= 5; h++) {
+                const c = g[d][h];
+                if (!c.subject_label.trim()) continue;
+                if (c.slot_type === "theory") theory++;
+                else {
+                    fixed++;
+                    if (c.slot_type === "lab") labs++;
+                }
+            }
+        }
+        return { fixed, theory, labs, total: fixed + theory };
+    }
+
+    function renderFullSidebar() {
+        const list = document.getElementById("fullImportClassList");
+        if (!list) return;
+        list.innerHTML = FULL_COHORT_ORDER.map(coh => {
+            const entry = fullStore[coh];
+            if (!entry) return "";
+            const st = _cohortStats(coh);
+            const isActive = (coh === activeFullCohort);
+            return `
+            <button type="button"
+                class="list-group-item list-group-item-action border-0 rounded-2 px-2 py-2 mb-1 text-start ${isActive ? 'bg-primary-subtle' : ''}"
+                onclick="selectFullCohort('${_esc(coh)}')">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="fw-bold small ${isActive ? 'text-primary' : 'text-dark'}">${_esc(entry.meta.display_name)}</span>
+                    <span class="badge ${st.total === 30 ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning-emphasis'}" style="font-size: 0.68rem;">
+                        ${st.total}/30
+                    </span>
+                </div>
+                <div class="text-muted" style="font-size: 0.72rem;">
+                    ${_esc(coh)} &middot; ${st.labs} Lab${st.labs === 1 ? '' : 's'}
+                </div>
+            </button>
+        `;
+        }).join("");
+    }
+
+    function _buildFacultyOptions(selectedIni, placeholder, prefix) {
+        const sel = (selectedIni || "").toUpperCase();
+        let known = false;
+        let html = `<option value="">${placeholder}</option>`;
+        FULL_FACULTY.forEach(f => {
+            const ini = f.initials.toUpperCase();
+            const isSel = (ini === sel);
+            if (isSel) known = true;
+            html += `<option value="${_esc(ini)}" ${isSel ? 'selected' : ''}>${prefix}${_esc(ini)}</option>`;
+        });
+        if (sel && !known) {
+            html += `<option value="${_esc(sel)}" selected>${prefix}${_esc(sel)}</option>`;
+        }
+        return html;
+    }
+
+    function renderFullGrid(coh) {
+        const entry = fullStore[coh];
+        const tbody = document.getElementById("fullImportGridBody");
+        if (!entry || !tbody) return;
+
+        document.getElementById("fullActiveClassTitle").textContent = entry.meta.display_name;
+        updateActiveCohortHeaderStats(coh);
+
+        let rowsHtml = "";
+        for (let d = 0; d < 6; d++) {
+            rowsHtml += `<tr><th class="table-light fw-bold">${FULL_DAY_LABELS[d]}</th>`;
+            for (let h = 1; h <= 5; h++) {
+                const cell = entry.grid[d][h];
+                const bg = _cellBgClass(cell.slot_type);
+                rowsHtml += `
+                <td class="p-1 ${bg}" id="fullCell_${d}_${h}">
+                    <input type="text"
+                        value="${_esc(cell.subject_label)}"
+                        list="fixedHints"
+                        placeholder="Open"
+                        oninput="onFullCellChange(${d}, ${h}, 'subject_label', this.value)"
+                        class="form-control form-control-sm text-center border-0 bg-transparent fw-semibold mb-1">
+                    <select onchange="onFullCellChange(${d}, ${h}, 'lead_initials', this.value)"
+                        class="form-select form-select-sm py-0 text-muted mb-1" style="font-size: 0.72rem;">
+                        ${_buildFacultyOptions(cell.lead_initials, "External / None", "")}
+                    </select>
+                    <select onchange="onFullCellChange(${d}, ${h}, 'assist_initials', this.value)"
+                        class="form-select form-select-sm py-0 text-info-emphasis" style="font-size: 0.68rem;">
+                        ${_buildFacultyOptions(cell.assist_initials, "+ Lab Assist", "+ ")}
+                    </select>
+                </td>
+            `;
+            }
+            rowsHtml += `</tr>`;
+        }
+        tbody.innerHTML = rowsHtml;
+    }
+
+    function updateActiveCohortHeaderStats(coh) {
+        const st = _cohortStats(coh);
+        document.getElementById("fullStatFixed").textContent = `Fixed/Lab: ${st.fixed} hrs`;
+        document.getElementById("fullStatTheory").textContent = `Theory: ${st.theory} hrs`;
+        const totEl = document.getElementById("fullStatTotal");
+        totEl.textContent = `Total: ${st.total} / 30`;
+        totEl.className = `badge rounded-pill px-3 py-2 ${st.total === 30 ? 'bg-success text-white' : 'bg-warning text-dark'}`;
+    }
+
+    function selectFullCohort(coh) {
+        activeFullCohort = coh;
+        renderFullSidebar();
+        renderFullGrid(coh);
+    }
+
+    function onFullCellChange(d, h, field, value) {
+        const entry = fullStore[activeFullCohort];
+        if (!entry) return;
+        const cell = entry.grid[d][h];
+        cell[field] = (field === "subject_label") ? value : value.trim().toUpperCase();
+        cell.slot_type = _inferFullSlotType(cell.subject_label, cell.lead_initials);
+
+        const td = document.getElementById(`fullCell_${d}_${h}`);
+        if (td) td.className = `p-1 ${_cellBgClass(cell.slot_type)}`;
+
+        updateActiveCohortHeaderStats(activeFullCohort);
+        renderFullSidebar();
     }
 
     function packFullImportJson() {
         const payload = [];
-        document.querySelectorAll("#fullImportTable tbody tr").forEach(tr => {
-            const chk = tr.querySelector(".full-row-chk");
-            if (!chk || !chk.checked) return;
-            payload.push({
-                cohort_label: tr.dataset.cohort,
-                program_type: tr.dataset.ptype,
-                year_of_study: parseInt(tr.dataset.year, 10),
-                section: tr.dataset.sec,
-                day_order: parseInt(tr.dataset.day, 10),
-                hour_slot: parseInt(tr.dataset.hour, 10),
-                subject_label: (tr.querySelector(".full-subj")?.value || "").trim(),
-                slot_type: tr.querySelector(".full-type")?.value || "theory",
-                lead_initials: tr.querySelector(".full-lead")?.value || "",
-                assist_initials: tr.querySelector(".full-assist")?.value || "",
-            });
+        FULL_COHORT_ORDER.forEach(coh => {
+            const entry = fullStore[coh];
+            if (!entry) return;
+            for (let d = 0; d < 6; d++) {
+                for (let h = 1; h <= 5; h++) {
+                    const c = entry.grid[d][h];
+                    const subj = (c.subject_label || "").trim();
+                    if (!subj) continue;
+                    payload.push({
+                        cohort_label: entry.meta.cohort_label,
+                        program_type: entry.meta.program_type,
+                        year_of_study: entry.meta.year_of_study,
+                        section: entry.meta.section,
+                        day_order: d,
+                        hour_slot: h,
+                        subject_label: subj,
+                        slot_type: c.slot_type || _inferFullSlotType(subj, c.lead_initials),
+                        lead_initials: c.lead_initials || "",
+                        assist_initials: c.assist_initials || "",
+                    });
+                }
+            }
         });
         document.getElementById("fullSlotsJson").value = JSON.stringify(payload);
         return true;
     }
-    document.addEventListener("DOMContentLoaded", toggleLabAssistFields);
-    document.addEventListener("DOMContentLoaded", updatePdfImportModeUI);
 
-    document.getElementById("pdfImportSubmitBtn")?.closest("form")?.addEventListener("submit", function () {
-        const btn = document.getElementById("pdfImportSubmitBtn");
-        const mode = document.getElementById("pdfImportMode")?.value;
-        btn.disabled = true;
-        btn.innerHTML = mode === "full_timetable"
-            ? '<span class="spinner-border spinner-border-sm me-1"></span>Loading Timetable...'
-            : '<span class="spinner-border spinner-border-sm me-1"></span>Detecting Fixed Slots...';
-    });
+    document.addEventListener("DOMContentLoaded", initFullTimetableBrowser);
+</script>
+{% endif %}
 </script>
 {% endblock %}
