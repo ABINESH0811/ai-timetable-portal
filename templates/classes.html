@@ -891,5 +891,14 @@
     }
     document.addEventListener("DOMContentLoaded", toggleLabAssistFields);
     document.addEventListener("DOMContentLoaded", updatePdfImportModeUI);
+
+    document.getElementById("pdfImportSubmitBtn")?.closest("form")?.addEventListener("submit", function () {
+        const btn = document.getElementById("pdfImportSubmitBtn");
+        const mode = document.getElementById("pdfImportMode")?.value;
+        btn.disabled = true;
+        btn.innerHTML = mode === "full_timetable"
+            ? '<span class="spinner-border spinner-border-sm me-1"></span>Loading Timetable...'
+            : '<span class="spinner-border spinner-border-sm me-1"></span>Detecting Fixed Slots...';
+    });
 </script>
 {% endblock %}
