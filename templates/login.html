@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ERP Coordinator Login | Dept. of Commerce (CA) — St. Joseph's College</title>
+    <title>ERP Portal Login | Dept. of Commerce (CA) — St. Joseph's College</title>
 
     <!-- Bootstrap 5 + Icons + Institutional Typography -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -22,6 +22,7 @@
             --erp-navy-light: #163a70;
             --erp-gold: #e0b85c;
             --erp-gold-soft: rgba(224, 184, 92, 0.22);
+            --erp-faculty-accent: #60a5fa;
             --glass-bg: rgba(255, 255, 255, 0.085);
             --glass-border: rgba(255, 255, 255, 0.22);
             --glass-border-top: rgba(255, 255, 255, 0.38);
@@ -273,8 +274,8 @@
         /* True Glassmorphism Login Square */
         .glass-login-square {
             width: 100%;
-            max-width: 420px;
-            padding: 32px 32px 28px;
+            max-width: 430px;
+            padding: 28px 30px 26px;
             border-radius: 22px;
             background: linear-gradient(145deg,
                     rgba(255, 255, 255, 0.14) 0%,
@@ -302,19 +303,87 @@
             height: 2px;
             background: linear-gradient(90deg, transparent, var(--erp-gold), transparent);
             opacity: 0.85;
+            transition: background 0.35s ease;
+        }
+
+        .glass-login-square.faculty-mode::before {
+            background: linear-gradient(90deg, transparent, var(--erp-faculty-accent), transparent);
+        }
+
+        /* Sliding Role Scroll Toggle */
+        .role-toggle-track {
+            position: relative;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            padding: 4px;
+            margin-bottom: 20px;
+            border-radius: 14px;
+            background: rgba(6, 17, 36, 0.52);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.32);
+        }
+
+        .role-toggle-slider {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            width: calc(50% - 4px);
+            height: calc(100% - 8px);
+            border-radius: 10px;
+            background: linear-gradient(135deg, #f3d27a 0%, #dca83c 100%);
+            box-shadow: 0 4px 14px rgba(220, 168, 60, 0.35);
+            transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), background 0.34s ease, box-shadow 0.34s ease;
+            z-index: 0;
+        }
+
+        .role-toggle-track.faculty-active .role-toggle-slider {
+            transform: translateX(100%);
+            background: linear-gradient(135deg, #60a5fa 0%, #2563eb 100%);
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.42);
+        }
+
+        .role-toggle-btn {
+            position: relative;
+            z-index: 1;
+            border: none;
+            background: transparent;
+            padding: 9px 12px;
+            border-radius: 10px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: rgba(226, 232, 240, 0.72);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            transition: color 0.25s ease;
+        }
+
+        .role-toggle-btn:hover {
+            color: #ffffff;
+        }
+
+        .role-toggle-btn.active {
+            color: #0b1629;
+        }
+
+        .role-toggle-track.faculty-active .role-toggle-btn.active {
+            color: #ffffff;
         }
 
         .login-card-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding-bottom: 16px;
-            margin-bottom: 22px;
+            padding-bottom: 14px;
+            margin-bottom: 18px;
             border-bottom: 1px solid rgba(255, 255, 255, 0.14);
         }
 
         .login-card-title {
-            font-size: 1.1rem;
+            font-size: 1.08rem;
             font-weight: 700;
             color: #ffffff;
             margin: 0;
@@ -348,6 +417,28 @@
             box-shadow: 0 0 8px #34d399;
         }
 
+        /* Horizontal Scrolling Form Track */
+        .login-slides-viewport {
+            overflow: hidden;
+            width: 100%;
+        }
+
+        .login-slides-track {
+            display: flex;
+            width: 200%;
+            transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .login-slides-track.show-faculty {
+            transform: translateX(-50%);
+        }
+
+        .login-slide-panel {
+            width: 50%;
+            flex-shrink: 0;
+            padding: 2px;
+        }
+
         /* Glass Form Inputs */
         .erp-label {
             display: block;
@@ -375,10 +466,19 @@
             box-shadow: 0 0 0 3px rgba(224, 184, 92, 0.20);
         }
 
+        .faculty-panel .glass-input-group:focus-within {
+            border-color: var(--erp-faculty-accent);
+            box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.22);
+        }
+
         .glass-input-icon {
             padding: 0 13px;
             color: rgba(224, 184, 92, 0.9);
             font-size: 1rem;
+        }
+
+        .faculty-panel .glass-input-icon {
+            color: rgba(147, 197, 253, 0.92);
         }
 
         .glass-input {
@@ -418,7 +518,7 @@
             color: #ffffff;
         }
 
-        /* Primary ERP Action Button */
+        /* Primary ERP Action Buttons */
         .btn-erp-submit {
             width: 100%;
             border: none;
@@ -441,6 +541,16 @@
 
         .btn-erp-submit:active {
             transform: translateY(0);
+        }
+
+        .btn-erp-faculty {
+            color: #ffffff;
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            box-shadow: 0 10px 24px rgba(37, 99, 235, 0.34);
+        }
+
+        .btn-erp-faculty:hover {
+            box-shadow: 0 14px 30px rgba(37, 99, 235, 0.48);
         }
 
         /* Glass Flash Alerts */
@@ -508,7 +618,7 @@
             }
 
             .glass-login-square {
-                padding: 26px 22px 22px;
+                padding: 24px 20px 22px;
             }
         }
     </style>
@@ -570,11 +680,25 @@
             </div>
 
             <!-- Frosted Glass Login Square -->
-            <section class="glass-login-square" aria-label="Coordinator Sign In">
+            <section class="glass-login-square" id="glassLoginCard" aria-label="Portal Sign In">
+
+                <!-- Sliding Scroll Toggle: HOD | Faculty -->
+                <div class="role-toggle-track" id="roleToggleTrack" role="tablist" aria-label="Select Login Role">
+                    <div class="role-toggle-slider" aria-hidden="true"></div>
+                    <button type="button" class="role-toggle-btn active" id="tabBtnHod" role="tab" aria-selected="true"
+                        aria-controls="panelHod" onclick="switchLoginRole('hod')">
+                        <i class="bi bi-person-workspace"></i> HOD
+                    </button>
+                    <button type="button" class="role-toggle-btn" id="tabBtnFaculty" role="tab" aria-selected="false"
+                        aria-controls="panelFaculty" onclick="switchLoginRole('faculty')">
+                        <i class="bi bi-mortarboard-fill"></i> Faculty
+                    </button>
+                </div>
+
                 <div class="login-card-head">
                     <div>
-                        <h3 class="login-card-title">Coordinator Sign In</h3>
-                        <div class="login-card-sub">Shift II &middot; Authorized Faculty Access</div>
+                        <h3 class="login-card-title" id="loginCardTitle">HOD Sign In</h3>
+                        <div class="login-card-sub" id="loginCardSub">Shift II &middot; Timetable Administration</div>
                     </div>
                     <span class="erp-status-chip">
                         <span class="status-dot"></span> ERP Live
@@ -594,33 +718,80 @@
                 {% endif %}
                 {% endwith %}
 
-                <form method="POST" autocomplete="on">
-                    <div class="mb-3">
-                        <label for="loginUsername" class="erp-label">Coordinator ID / Username</label>
-                        <div class="glass-input-group">
-                            <span class="glass-input-icon"><i class="bi bi-person-badge-fill"></i></span>
-                            <input type="text" id="loginUsername" name="username" class="glass-input" value="admin"
-                                placeholder="Enter username" required autofocus>
-                        </div>
-                    </div>
+                <!-- Smooth Horizontally Sliding Login Panels -->
+                <div class="login-slides-viewport">
+                    <div class="login-slides-track" id="loginSlidesTrack">
 
-                    <div class="mb-4">
-                        <label for="loginPassword" class="erp-label">Password</label>
-                        <div class="glass-input-group">
-                            <span class="glass-input-icon"><i class="bi bi-shield-lock-fill"></i></span>
-                            <input type="password" id="loginPassword" name="password" class="glass-input"
-                                placeholder="Enter your password" required>
-                            <button type="button" class="pwd-toggle-btn" onclick="toggleErpPassword()" tabindex="-1"
-                                aria-label="Show or hide password">
-                                <i class="bi bi-eye" id="erpPwdIcon"></i>
-                            </button>
-                        </div>
-                    </div>
+                        <!-- Panel 1: HOD Login -->
+                        <div class="login-slide-panel hod-panel" id="panelHod" role="tabpanel"
+                            aria-labelledby="tabBtnHod">
+                            <form method="POST" autocomplete="on">
+                                <input type="hidden" name="login_role" value="hod">
+                                <div class="mb-3">
+                                    <label for="hodUsername" class="erp-label">HOD ID / Username</label>
+                                    <div class="glass-input-group">
+                                        <span class="glass-input-icon"><i class="bi bi-person-badge-fill"></i></span>
+                                        <input type="text" id="hodUsername" name="username" class="glass-input"
+                                            value="admin" placeholder="Enter HOD username" required autofocus>
+                                    </div>
+                                </div>
 
-                    <button type="submit" class="btn-erp-submit">
-                        <i class="bi bi-box-arrow-in-right me-1"></i> Sign In to ERP Portal
-                    </button>
-                </form>
+                                <div class="mb-4">
+                                    <label for="hodPassword" class="erp-label">Password</label>
+                                    <div class="glass-input-group">
+                                        <span class="glass-input-icon"><i class="bi bi-shield-lock-fill"></i></span>
+                                        <input type="password" id="hodPassword" name="password" class="glass-input"
+                                            placeholder="Enter HOD password" required>
+                                        <button type="button" class="pwd-toggle-btn"
+                                            onclick="toggleErpPassword('hodPassword', 'hodPwdIcon')" tabindex="-1"
+                                            aria-label="Show or hide HOD password">
+                                            <i class="bi bi-eye" id="hodPwdIcon"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="btn-erp-submit">
+                                    <i class="bi bi-calendar3-week-fill me-1"></i> Enter Timetable Portal
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Panel 2: Faculty Login -->
+                        <div class="login-slide-panel faculty-panel" id="panelFaculty" role="tabpanel"
+                            aria-labelledby="tabBtnFaculty" inert>
+                            <form method="POST" autocomplete="on">
+                                <input type="hidden" name="login_role" value="faculty">
+                                <div class="mb-3">
+                                    <label for="facultyUsername" class="erp-label">Faculty ID / Initials</label>
+                                    <div class="glass-input-group">
+                                        <span class="glass-input-icon"><i class="bi bi-person-vcard-fill"></i></span>
+                                        <input type="text" id="facultyUsername" name="username" class="glass-input"
+                                            placeholder="e.g. FM, ASR or Faculty ID" required>
+                                    </div>
+                                </div>
+
+                                <div class="mb-4">
+                                    <label for="facultyPassword" class="erp-label">Password</label>
+                                    <div class="glass-input-group">
+                                        <span class="glass-input-icon"><i class="bi bi-key-fill"></i></span>
+                                        <input type="password" id="facultyPassword" name="password" class="glass-input"
+                                            placeholder="Enter faculty password" required>
+                                        <button type="button" class="pwd-toggle-btn"
+                                            onclick="toggleErpPassword('facultyPassword', 'facultyPwdIcon')"
+                                            tabindex="-1" aria-label="Show or hide faculty password">
+                                            <i class="bi bi-eye" id="facultyPwdIcon"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="btn-erp-submit btn-erp-faculty">
+                                    <i class="bi bi-box-arrow-in-right me-1"></i> Enter Faculty Portal
+                                </button>
+                            </form>
+                        </div>
+
+                    </div>
+                </div>
 
                 <div class="card-security-note">
                     <span><i class="bi bi-lock-fill me-1" style="color: var(--erp-gold);"></i>Protected Session</span>
@@ -637,14 +808,57 @@
     </div>
 
     <script>
-        function toggleErpPassword() {
-            const field = document.getElementById("loginPassword");
-            const icon = document.getElementById("erpPwdIcon");
+        function switchLoginRole(role) {
+            const isFaculty = (role === "faculty");
+            const card = document.getElementById("glassLoginCard");
+            const toggleTrack = document.getElementById("roleToggleTrack");
+            const slidesTrack = document.getElementById("loginSlidesTrack");
+            const btnHod = document.getElementById("tabBtnHod");
+            const btnFac = document.getElementById("tabBtnFaculty");
+            const panelHod = document.getElementById("panelHod");
+            const panelFac = document.getElementById("panelFaculty");
+            const titleEl = document.getElementById("loginCardTitle");
+            const subEl = document.getElementById("loginCardSub");
+
+            card.classList.toggle("faculty-mode", isFaculty);
+            toggleTrack.classList.toggle("faculty-active", isFaculty);
+            slidesTrack.classList.toggle("show-faculty", isFaculty);
+
+            btnHod.classList.toggle("active", !isFaculty);
+            btnHod.setAttribute("aria-selected", String(!isFaculty));
+            btnFac.classList.toggle("active", isFaculty);
+            btnFac.setAttribute("aria-selected", String(isFaculty));
+
+            panelHod.inert = isFaculty;
+            panelFac.inert = !isFaculty;
+
+            if (isFaculty) {
+                titleEl.textContent = "Faculty Sign In";
+                subEl.textContent = "Shift II \u00B7 Individual Timetable & Leave Portal";
+                setTimeout(() => document.getElementById("facultyUsername")?.focus(), 220);
+            } else {
+                titleEl.textContent = "HOD Sign In";
+                subEl.textContent = "Shift II \u00B7 Timetable Administration";
+                setTimeout(() => document.getElementById("hodUsername")?.focus(), 220);
+            }
+        }
+
+        function toggleErpPassword(inputId, iconId) {
+            const field = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
             if (!field || !icon) return;
             const hidden = field.type === "password";
             field.type = hidden ? "text" : "password";
             icon.className = hidden ? "bi bi-eye-slash" : "bi bi-eye";
         }
+
+        // Preserve Faculty tab if redirected back with ?role=faculty or after a failed Faculty login POST
+        document.addEventListener("DOMContentLoaded", () => {
+            const initialRole = "{{ request.form.get('login_role') or request.args.get('role', 'hod') }}";
+            if (initialRole === "faculty") {
+                switchLoginRole("faculty");
+            }
+        });
     </script>
 </body>
 
