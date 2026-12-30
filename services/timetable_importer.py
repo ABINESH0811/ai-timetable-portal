@@ -30,7 +30,7 @@ LAB_RE = re.compile(r"\bLAB\b|LAB[\s\-_]+[A-Za-z0-9]+|\bPRACTICAL\b", re.I)
 # Matches a wrapped staff-initials line like "FM/VF", "RA / GS", or "LP/SV"
 STAFF_LINE_RE = re.compile(r"^[A-Z]{2,4}\s*/\s*[A-Z]{2,4}$")
 # Matches trailing "LEAD/ASSIST" after whitespace at end of a lab cell
-TRAILING_STAFF_PAIR_RE = re.compile(r"(?:^|\s)([A-Z]{2,4})\s*/\s*([A-Z]{2,4})\s*$")
+TRAILING_STAFF_PAIR_RE = re.compile(r"\s+([A-Z]{2,4})\s*/\s*([A-Z]{2,4})\s*$")
 # Matches trailing "/ STAFF" at end of a cell
 TRAILING_SINGLE_STAFF_RE = re.compile(r"/\s*([A-Z]{2,4})\s*$")
 
@@ -326,6 +326,196 @@ def parse_other_dept_timetable_pdf(pdf_path: str) -> dict:
     return {
         "pages_scanned": pages_scanned,
         "slots": slots,
+        "lab_count": sum(1 for s in slots if s["is_lab"]),
+        "external_count": sum(1 for s in slots if s["slot_type"] == "external"),
+        "elective_count": sum(1 for s in slots if s["slot_type"] == "elective"),
+    }
+
+def _classify_any_cell(raw_cell: str) -> dict | None:
+    """
+    Classifies ANY timetable cell: fixed (external / GE-OE / lab) OR regular
+    department theory (single staff like 'F.AC/ASR' or paired staff like 'DSE-4 NM/NS').
+    """
+    fixed = _classify_fixed_cell(raw_cell)
+    if fixed:
+        return fixed
+
+    text = re.sub(r"\s+", " ", _clean_homoglyphs(raw_cell)).strip()
+    if not text or text in {"-", "–", "—"}:
+        return None
+
+    lead_ini = ""
+    assist_ini = ""
+    clean_lbl = text
+
+    m_pair = TRAILING_STAFF_PAIR_RE.search(text)
+    if m_pair and text[:m_pair.start()].strip():
+        lead_ini = m_pair.group(1).upper()
+        assist_ini = m_pair.group(2).upper()
+        clean_lbl = text[:m_pair.start()].strip(" -/")
+    else:
+        m_single = TRAILING_SINGLE_STAFF_RE.search(text)
+        if m_single and text[:m_single.start()].strip():
+            lead_ini = m_single.group(1).upper()
+            clean_lbl = text[:m_single.start()].strip(" -/")
+
+    return {
+        "subject_label": clean_lbl or text,
+        "slot_type": "theory",
+        "is_lab": False,
+        "needs_dept_faculty": True,
+        "lead_initials": lead_ini,
+        "assist_initials": assist_ini,
+    }
+
+
+def parse_full_department_timetable_pdf(pdf_path: str) -> dict:
+    """
+    Scans a full department Shift II timetable PDF and extracts every period
+    (all 30 hours per class: Theory, Labs, GE/OE, and External) per section
+    for manual review and direct import into an editable TimetableRun.
+    """
+    detected = {}
+    pages_scanned = 0
+
+    with pdfplumber.open(pdf_path) as pdf:
+        for page in pdf.pages:
+            page_text = _clean_homoglyphs(page.extract_text() or "")
+            if re.search(r"INDIVIDUAL\s+FACULTY", page_text, re.I):
+                continue
+
+            pages_scanned += 1
+            is_pg_page = bool(re.search(r"\bM\.?\s*(COM|SC|A)\b|I\s*PG|II\s*PG", page_text, re.I))
+            page_section = _detect_page_section(page_text, is_pg_page)
+
+            for tbl in (page.extract_tables() or []):
+                if not tbl or len(tbl) < 2:
+                    continue
+                header = " ".join((c or "").upper() for c in tbl[0])
+                if "HOUR 1" not in header or "HOUR 5" not in header:
+                    continue
+
+                hour_cols = [
+                    idx for idx, cell in enumerate(tbl[0])
+                    if re.search(r"HOUR\s*[1-5]", (cell or ""), re.I)
+                ]
+                if len(hour_cols) != 5:
+                    continue
+
+                data_rows = tbl[1:]
+                current_day = None
+                seen_years_in_day = set()
+
+                for r_idx, row in enumerate(data_rows):
+                    if not row or len(row) <= max(hour_cols):
+                        continue
+
+                    day_tokens = _extract_day_tokens(row[0] or "")
+                    year_cell = (row[1] or "").strip() if len(row) > 1 else ""
+                    year_lines = [y.strip() for y in year_cell.split("\n") if _normalize_year(y)]
+
+                    if len(day_tokens) == 1:
+                        new_day = DAY_MAP[day_tokens[0]]
+                        if new_day != current_day:
+                            current_day = new_day
+                            seen_years_in_day = set()
+
+                    if not year_lines:
+                        continue
+
+                    first_yr = _normalize_year(year_lines[0])
+                    if not day_tokens and first_yr and first_yr[1] == 1:
+                        for look_i in range(r_idx + 1, min(r_idx + 4, len(data_rows))):
+                            nxt = data_rows[look_i]
+                            if not nxt:
+                                continue
+                            nxt_days = _extract_day_tokens(nxt[0] or "")
+                            nxt_yrs = [y.strip() for y in (nxt[1] or "").split("\n") if _normalize_year(y)]
+                            if nxt_days:
+                                current_day = DAY_MAP[nxt_days[0]]
+                                seen_years_in_day = set()
+                                break
+                            if nxt_yrs and _normalize_year(nxt_yrs[0])[1] == 1:
+                                break
+
+                    col_grouped = [
+                        _group_cell_lines(row[col] or "", len(year_lines))
+                        for col in hour_cols
+                    ]
+
+                    day_ptr = 0
+                    prev_yr_num = None
+
+                    for idx, yr_str in enumerate(year_lines):
+                        yr_info = _normalize_year(yr_str)
+                        if not yr_info:
+                            continue
+                        ptype, yr_num = yr_info
+                        if is_pg_page and "PG" not in yr_str.upper() and yr_num <= 2:
+                            ptype = "PG"
+
+                        if len(day_tokens) > 1:
+                            if prev_yr_num is not None and yr_num <= prev_yr_num and day_ptr + 1 < len(day_tokens):
+                                day_ptr += 1
+                                seen_years_in_day = set()
+                            day_idx = DAY_MAP[day_tokens[day_ptr]]
+                            current_day = day_idx
+                        else:
+                            day_idx = current_day
+
+                        prev_yr_num = yr_num
+                        if day_idx is None:
+                            continue
+
+                        if ptype == "UG" and yr_num == 2 and (ptype, 2) in seen_years_in_day:
+                            yr_num = 3
+                        seen_years_in_day.add((ptype, yr_num))
+
+                        cohort_base = f"{['', 'I', 'II', 'III'][yr_num]} {'PG' if ptype == 'PG' else 'UG'}"
+                        cohort_label = f"{cohort_base} {page_section}".strip()
+
+                        for h_zero in range(5):
+                            cell_val = col_grouped[h_zero][idx]
+                            found = _classify_any_cell(cell_val)
+                            if not found:
+                                continue
+
+                            key = (ptype, yr_num, page_section, day_idx, h_zero + 1)
+                            detected[key] = {
+                                "program_type": ptype,
+                                "year_of_study": yr_num,
+                                "section": page_section,
+                                "cohort_label": cohort_label,
+                                "day_order": day_idx,
+                                "day_label": DAY_LABELS[day_idx],
+                                "hour_slot": h_zero + 1,
+                                "subject_label": found["subject_label"],
+                                "slot_type": found["slot_type"],
+                                "is_lab": found["is_lab"],
+                                "needs_dept_faculty": found["needs_dept_faculty"],
+                                "lead_initials": found["lead_initials"],
+                                "assist_initials": found["assist_initials"],
+                            }
+
+    slots = sorted(
+        detected.values(),
+        key=lambda s: (
+            s["program_type"] != "UG",
+            s["year_of_study"],
+            s["section"],
+            s["day_order"],
+            s["hour_slot"],
+        ),
+    )
+    cohorts = sorted(
+        {s["cohort_label"] for s in slots},
+        key=lambda lbl: ("PG" in lbl, lbl),
+    )
+    return {
+        "pages_scanned": pages_scanned,
+        "slots": slots,
+        "cohorts": cohorts,
+        "theory_count": sum(1 for s in slots if s["slot_type"] == "theory"),
         "lab_count": sum(1 for s in slots if s["is_lab"]),
         "external_count": sum(1 for s in slots if s["slot_type"] == "external"),
         "elective_count": sum(1 for s in slots if s["slot_type"] == "elective"),

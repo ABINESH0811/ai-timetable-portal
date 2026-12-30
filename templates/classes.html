@@ -14,25 +14,164 @@
     </a>
 </div>
 
-<!-- Auto-Detect Fixed Slots (Shared Labs, External & GE/OE) from Timetable PDF -->
+<!-- Timetable PDF Import Card (Mode Dropdown: Fixed Slots Only vs Full Editable Timetable) -->
 <div class="card-soft p-3 px-4 mb-4">
     <form method="POST" enctype="multipart/form-data" class="row g-2 align-items-end">
         <input type="hidden" name="action" value="detect_fixed_pdf">
-        <div class="col-md-8">
-            <label class="form-label small fw-bold mb-1">
-                <i class="bi bi-file-earmark-pdf text-primary me-1"></i>Auto-Detect Fixed Labs, Common &amp; GE/OE Hours
-                from Timetable PDF
+
+        <div class="col-md-5">
+            <label for="pdfImportMode" class="form-label small fw-bold mb-1">
+                <i class="bi bi-sliders text-primary me-1"></i>PDF Import Mode
             </label>
-            <input type="file" name="other_dept_pdf" accept=".pdf" class="form-control form-control-sm" required>
+            <select name="pdf_import_mode" id="pdfImportMode" class="form-select form-select-sm"
+                onchange="updatePdfImportModeUI()">
+                <option value="fixed_only" {% if not detected_import or detected_import.import_mode !='full_timetable'
+                    %}selected{% endif %}>
+                    Auto-Detect Fixed Labs, Common &amp; GE/OE Hours from Timetable PDF
+                </option>
+                <option value="full_timetable" {% if detected_import and detected_import.import_mode=='full_timetable'
+                    %}selected{% endif %}>
+                    Import Full Department Timetable (for Manual Editing)
+                </option>
+            </select>
         </div>
+
         <div class="col-md-4">
-            <button type="submit" class="btn btn-soft btn-sm w-100 py-2">
-                <i class="bi bi-search me-1"></i>Detect Labs, External &amp; GE/OE Slots
+            <label for="otherDeptPdfInput" class="form-label small fw-bold mb-1">
+                <i class="bi bi-file-earmark-pdf text-danger me-1"></i>Choose Timetable PDF
+            </label>
+            <input type="file" id="otherDeptPdfInput" name="other_dept_pdf" accept=".pdf"
+                class="form-control form-control-sm" required>
+        </div>
+
+        <div class="col-md-3">
+            <button type="submit" id="pdfImportSubmitBtn" class="btn btn-soft btn-sm w-100 py-2">
+                <i class="bi bi-search me-1"></i>Detect Fixed Slots
             </button>
+        </div>
+
+        <div class="col-12">
+            <div id="pdfImportModeHint" class="small text-muted">
+                Extracts only fixed Labs, External common hours, and GE/OE periods to lock before running the AI solver.
+            </div>
         </div>
     </form>
 
-    {% if detected_import %}
+    {% if detected_import and detected_import.import_mode == 'full_timetable' %}
+    <!-- MODE 2: Full Department Timetable Preview & Inline Manual Editor -->
+    <hr class="my-3">
+    <form method="POST" id="fullImportForm" onsubmit="return packFullImportJson()">
+        <input type="hidden" name="action" value="apply_full_timetable_import">
+        <input type="hidden" name="full_slots_json" id="fullSlotsJson">
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div>
+                <span class="fw-bold text-primary">Full Timetable Loaded: {{ detected_import.slots|length }}
+                    Slot(s)</span>
+                <span class="small text-muted ms-2">
+                    from {{ detected_import.filename }} ({{ detected_import.theory_count }} theory,
+                    <strong>{{ detected_import.lab_count }} lab</strong>, {{ detected_import.external_count }} external,
+                    {{ detected_import.elective_count }} GE/OE)
+                </span>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <input type="text" name="run_name" class="form-control form-control-sm" style="width: 240px;"
+                    value="Imported Timetable ({{ detected_import.filename }})" placeholder="Timetable Run Name"
+                    required>
+                <div class="form-check form-check-inline small m-0">
+                    <input class="form-check-input" type="checkbox" name="sync_fixed_slots" id="syncFixedChk" checked>
+                    <label class="form-check-label" for="syncFixedChk">Also lock Fixed &amp; Lab slots</label>
+                </div>
+                <button type="submit" class="btn btn-navy btn-sm">
+                    <i class="bi bi-check2-circle me-1"></i>Import &amp; Open Manual Editor
+                </button>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <label for="fullCohortFilter" class="small fw-semibold text-muted mb-0">Filter Class:</label>
+            <select id="fullCohortFilter" class="form-select form-select-sm" style="width: auto;"
+                onchange="filterFullImportClass(this.value)">
+                <option value="ALL">All Classes ({{ detected_import.cohorts|length }})</option>
+                {% for coh in detected_import.cohorts %}
+                <option value="{{ coh }}">{{ coh }}</option>
+                {% endfor %}
+            </select>
+            <span class="small text-muted">Edit any subject, type, or staff below—or import straight to <strong>AI
+                    Timetable</strong> for grid tap-to-swap edits.</span>
+        </div>
+
+        <div class="table-responsive" style="max-height: 380px; overflow-y: auto;">
+            <table class="table table-sm align-middle mb-0" id="fullImportTable">
+                <thead class="table-light sticky-top">
+                    <tr>
+                        <th style="width: 36px;">Use</th>
+                        <th>Class</th>
+                        <th>Slot</th>
+                        <th style="min-width: 140px;">Subject</th>
+                        <th style="width: 120px;">Type</th>
+                        <th style="min-width: 155px;">Lead Staff</th>
+                        <th style="min-width: 145px;">Co-Staff / Lab Assist</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in detected_import.slots %}
+                    <tr data-cohort="{{ s.cohort_label }}" data-ptype="{{ s.program_type }}"
+                        data-year="{{ s.year_of_study }}" data-sec="{{ s.section }}" data-day="{{ s.day_order }}"
+                        data-hour="{{ s.hour_slot }}">
+                        <td>
+                            <input type="checkbox" class="form-check-input full-row-chk" checked>
+                        </td>
+                        <td class="small fw-semibold text-nowrap">{{ s.cohort_label }}</td>
+                        <td class="text-nowrap">
+                            <span class="badge bg-light text-dark border">Day {{ s.day_label }} &middot; H{{ s.hour_slot
+                                }}</span>
+                        </td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm full-subj"
+                                value="{{ s.subject_label }}">
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm full-type">
+                                <option value="theory" {% if s.slot_type=='theory' %}selected{% endif %}>Theory</option>
+                                <option value="lab" {% if s.slot_type=='lab' %}selected{% endif %}>Fixed Lab</option>
+                                <option value="elective" {% if s.slot_type=='elective' %}selected{% endif %}>GE / OE
+                                </option>
+                                <option value="external" {% if s.slot_type=='external' %}selected{% endif %}>External
+                                </option>
+                            </select>
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm full-lead">
+                                <option value="">— None / External —</option>
+                                {% for f in faculty_list %}
+                                <option value="{{ f.initials }}" {% if s.lead_initials and
+                                    f.initials|upper==s.lead_initials|upper %}selected{% endif %}>
+                                    {{ f.initials }} — {{ f.name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm full-assist">
+                                <option value="">— None —</option>
+                                {% for f in faculty_list %}
+                                <option value="{{ f.initials }}" {% if s.assist_initials and
+                                    f.initials|upper==s.assist_initials|upper %}selected{% endif %}>
+                                    {{ f.initials }} — {{ f.name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </form>
+
+    {% elif detected_import %}
+    <!-- MODE 1: Fixed Slots Only (Labs, External & GE/OE) -->
     <hr class="my-3">
     <form method="POST">
         <input type="hidden" name="action" value="apply_detected_fixed">
@@ -112,10 +251,6 @@
                         <td>
                             <input type="text" name="imp_label[]" class="form-control form-control-sm"
                                 value="{{ s.subject_label }}">
-                            {% if s.assist_initials %}
-                            <div class="text-info-emphasis" style="font-size: 0.72rem;">Detected Assist: <strong>{{
-                                    s.assist_initials }}</strong></div>
-                            {% endif %}
                         </td>
                         <td>
                             {% if s.is_lab %}
@@ -711,6 +846,50 @@
         });
     }
 
+    function updatePdfImportModeUI() {
+        const sel = document.getElementById("pdfImportMode");
+        const btn = document.getElementById("pdfImportSubmitBtn");
+        const hint = document.getElementById("pdfImportModeHint");
+        if (!sel || !btn || !hint) return;
+
+        if (sel.value === "full_timetable") {
+            btn.innerHTML = '<i class="bi bi-file-earmark-arrow-up me-1"></i>Load Full Timetable';
+            hint.textContent = "Imports all 30 hours per class (Theory, Labs, GE/OE & External) so you can edit cells here and manually adjust/swap them in AI Timetable.";
+        } else {
+            btn.innerHTML = '<i class="bi bi-search me-1"></i>Detect Fixed Slots';
+            hint.textContent = "Extracts only fixed Labs, External common hours, and GE/OE periods to lock before running the AI solver.";
+        }
+    }
+
+    function filterFullImportClass(cohort) {
+        document.querySelectorAll("#fullImportTable tbody tr").forEach(tr => {
+            const show = (cohort === "ALL" || tr.dataset.cohort === cohort);
+            tr.classList.toggle("d-none", !show);
+        });
+    }
+
+    function packFullImportJson() {
+        const payload = [];
+        document.querySelectorAll("#fullImportTable tbody tr").forEach(tr => {
+            const chk = tr.querySelector(".full-row-chk");
+            if (!chk || !chk.checked) return;
+            payload.push({
+                cohort_label: tr.dataset.cohort,
+                program_type: tr.dataset.ptype,
+                year_of_study: parseInt(tr.dataset.year, 10),
+                section: tr.dataset.sec,
+                day_order: parseInt(tr.dataset.day, 10),
+                hour_slot: parseInt(tr.dataset.hour, 10),
+                subject_label: (tr.querySelector(".full-subj")?.value || "").trim(),
+                slot_type: tr.querySelector(".full-type")?.value || "theory",
+                lead_initials: tr.querySelector(".full-lead")?.value || "",
+                assist_initials: tr.querySelector(".full-assist")?.value || "",
+            });
+        });
+        document.getElementById("fullSlotsJson").value = JSON.stringify(payload);
+        return true;
+    }
     document.addEventListener("DOMContentLoaded", toggleLabAssistFields);
+    document.addEventListener("DOMContentLoaded", updatePdfImportModeUI);
 </script>
 {% endblock %}

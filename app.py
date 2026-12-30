@@ -17,7 +17,7 @@ from services.syllabus_parser import parse_syllabus_pdf
 from services.solver import generate_timetable
 from services.predictor import analyze_run_workload, forecast_staffing, forecast_multi_year_rollout
 from services.exporter import export_run_pdf, export_run_excel
-from services.timetable_importer import parse_other_dept_timetable_pdf
+from services.timetable_importer import parse_other_dept_timetable_pdf, parse_full_department_timetable_pdf
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "sjc-cca-portal-secret-2026")
@@ -499,21 +499,36 @@ def classes_setup():
 
         elif action == "detect_fixed_pdf":
             pdf_file = request.files.get("other_dept_pdf")
+            import_mode = (request.form.get("pdf_import_mode") or "fixed_only").strip()
             if not pdf_file or not pdf_file.filename.lower().endswith(".pdf"):
-                flash("Please upload a valid timetable PDF from another department.", "danger")
+                flash("Please upload a valid timetable PDF file.", "danger")
                 return redirect(url_for("classes_setup"))
             fname = secure_filename(pdf_file.filename)
             fpath = os.path.join(app.config["UPLOAD_FOLDER"], f"ref_{fname}")
             pdf_file.save(fpath)
             try:
-                detected_import = parse_other_dept_timetable_pdf(fpath)
-                detected_import["filename"] = fname
-                flash(
-                    f"Detected {len(detected_import['slots'])} fixed slot(s) "
-                    f"({detected_import['external_count']} external + {detected_import['elective_count']} GE/OE elective) "
-                    f"from {fname}. Review and apply below.",
-                    "info",
-                )
+                if import_mode == "full_timetable":
+                    detected_import = parse_full_department_timetable_pdf(fpath)
+                    detected_import["import_mode"] = "full_timetable"
+                    detected_import["filename"] = fname
+                    flash(
+                        f"Parsed full department timetable from {fname}: {len(detected_import['slots'])} slot(s) "
+                        f"across {len(detected_import['cohorts'])} class(es) "
+                        f"({detected_import['theory_count']} theory, {detected_import['lab_count']} lab, "
+                        f"{detected_import['external_count']} external, {detected_import['elective_count']} GE/OE). "
+                        f"Edit any cell below and click Import as Editable Timetable.",
+                        "info",
+                    )
+                else:
+                    detected_import = parse_other_dept_timetable_pdf(fpath)
+                    detected_import["import_mode"] = "fixed_only"
+                    detected_import["filename"] = fname
+                    flash(
+                        f"Detected {len(detected_import['slots'])} fixed slot(s) "
+                        f"({detected_import['lab_count']} lab + {detected_import['external_count']} external + "
+                        f"{detected_import['elective_count']} GE/OE) from {fname}. Review and apply below.",
+                        "info",
+                    )
             except Exception as exc:
                 flash(f"Could not parse timetable PDF: {exc}", "danger")
 
@@ -1432,9 +1447,9 @@ def settings():
             new_pwd = request.form.get("new_password", "").strip()
             confirm_pwd = request.form.get("confirm_password", "").strip()
 
-            user = User.query.get(session.get("user_id"))
+            user = AdminUser.query.get(session.get("user_id"))
             if not user:
-                user = User.query.filter_by(username=session.get("username", "admin")).first()
+                user = AdminUser.query.filter_by(username=session.get("username", "admin")).first()
 
             if not user:
                 flash("Could not locate your admin account. Please sign in again.", "danger")
