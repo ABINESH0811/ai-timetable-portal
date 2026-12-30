@@ -14,20 +14,20 @@
     </a>
 </div>
 
-<!-- Auto-Detect Fixed Slots from Another Department's Timetable PDF -->
+<!-- Auto-Detect Fixed Slots (Shared Labs, External & GE/OE) from Timetable PDF -->
 <div class="card-soft p-3 px-4 mb-4">
     <form method="POST" enctype="multipart/form-data" class="row g-2 align-items-end">
         <input type="hidden" name="action" value="detect_fixed_pdf">
         <div class="col-md-8">
             <label class="form-label small fw-bold mb-1">
-                <i class="bi bi-file-earmark-pdf text-primary me-1"></i>Auto-Detect Fixed Hours from Another
-                Department's Timetable PDF
+                <i class="bi bi-file-earmark-pdf text-primary me-1"></i>Auto-Detect Fixed Labs, Common &amp; GE/OE Hours
+                from Timetable PDF
             </label>
             <input type="file" name="other_dept_pdf" accept=".pdf" class="form-control form-control-sm" required>
         </div>
         <div class="col-md-4">
             <button type="submit" class="btn btn-soft btn-sm w-100 py-2">
-                <i class="bi bi-search me-1"></i>Detect Common &amp; GE/OE Fixed Slots
+                <i class="bi bi-search me-1"></i>Detect Labs, External &amp; GE/OE Slots
             </button>
         </div>
     </form>
@@ -36,18 +36,19 @@
     <hr class="my-3">
     <form method="POST">
         <input type="hidden" name="action" value="apply_detected_fixed">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
             <div>
                 <span class="fw-bold text-primary">Detected {{ detected_import.slots|length }} Fixed Slot(s)</span>
-                <span class="small text-muted ms-2">from {{ detected_import.filename }} ({{
-                    detected_import.external_count }} external, {{ detected_import.elective_count }} GE/OE)</span>
+                <span class="small text-muted ms-2">
+                    from {{ detected_import.filename }} (<strong>{{ detected_import.lab_count }} lab</strong>, {{
+                    detected_import.external_count }} external, {{ detected_import.elective_count }} GE/OE)
+                </span>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <select name="target_class_id" class="form-select form-select-sm" style="width: auto;">
+                    <option value="AUTO" selected>Auto-Match Each Row's Class (All Sections)</option>
                     {% for c in classes %}
-                    <option value="{{ c.id }}" {% if selected_class and c.id==selected_class.id %}selected{% endif %}>
-                        Apply to: {{ c.display_name }}
-                    </option>
+                    <option value="{{ c.id }}">Apply all checked to: {{ c.display_name }}</option>
                     {% endfor %}
                 </select>
                 <div class="form-check form-check-inline small m-0">
@@ -58,36 +59,62 @@
             </div>
         </div>
 
-        <div class="table-responsive" style="max-height: 290px; overflow-y: auto;">
-            <table class="table table-sm align-middle mb-0">
+        <div class="d-flex flex-wrap gap-1 mb-2">
+            <button type="button" class="btn btn-outline-info btn-sm py-0" onclick="selectDetectedType('lab')">Select
+                Labs Only ({{ detected_import.lab_count }})</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm py-0"
+                onclick="selectDetectedType('external')">Select External Only</button>
+            <button type="button" class="btn btn-outline-warning btn-sm py-0"
+                onclick="selectDetectedType('elective')">Select GE/OE Only</button>
+            <button type="button" class="btn btn-outline-dark btn-sm py-0" onclick="selectDetectedType('all')">Select
+                All</button>
+            <button type="button" class="btn btn-outline-danger btn-sm py-0" onclick="selectDetectedType('none')">Clear
+                All</button>
+        </div>
+
+        <div class="table-responsive" style="max-height: 320px; overflow-y: auto;">
+            <table class="table table-sm align-middle mb-0" id="detectedSlotsTable">
                 <thead class="table-light sticky-top">
                     <tr>
                         <th style="width: 40px;">Use</th>
-                        <th>Source Cohort</th>
+                        <th>Source Class</th>
                         <th>Slot</th>
                         <th>Detected Label</th>
                         <th>Type</th>
-                        <th>Dept Faculty (for GE / OE)</th>
+                        <th>Dept Faculty (Lead)</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for s in detected_import.slots %}
-                    <tr>
+                    <tr data-slot-type="{{ s.slot_type }}">
                         <td>
                             <input type="checkbox" name="include_idx[]" value="{{ loop.index0 }}"
-                                class="form-check-input" {% if selected_class and
+                                class="form-check-input detected-chk" {% if s.is_lab or (selected_class and
                                 s.program_type==selected_class.program_type and
-                                s.year_of_study==selected_class.year_of_study %}checked{% endif %}>
+                                s.year_of_study==selected_class.year_of_study and (not s.section or
+                                s.section==selected_class.section)) %}checked{% endif %}>
                             <input type="hidden" name="imp_day[]" value="{{ s.day_order }}">
                             <input type="hidden" name="imp_hour[]" value="{{ s.hour_slot }}">
+                            <input type="hidden" name="imp_type[]" value="{{ s.slot_type }}">
+                            <input type="hidden" name="imp_ptype[]" value="{{ s.program_type }}">
+                            <input type="hidden" name="imp_year[]" value="{{ s.year_of_study }}">
+                            <input type="hidden" name="imp_sec[]" value="{{ s.section }}">
                         </td>
                         <td class="small fw-semibold">{{ s.cohort_label }}</td>
                         <td><span class="badge bg-light text-dark border">Day {{ s.day_label }} &middot; H{{ s.hour_slot
                                 }}</span></td>
-                        <td><input type="text" name="imp_label[]" class="form-control form-control-sm"
-                                value="{{ s.subject_label }}"></td>
                         <td>
-                            {% if s.needs_dept_faculty %}
+                            <input type="text" name="imp_label[]" class="form-control form-control-sm"
+                                value="{{ s.subject_label }}">
+                            {% if s.assist_initials %}
+                            <div class="text-info-emphasis" style="font-size: 0.72rem;">Detected Assist: <strong>{{
+                                    s.assist_initials }}</strong></div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if s.is_lab %}
+                            <span class="badge bg-info-subtle text-info-emphasis">Fixed Lab</span>
+                            {% elif s.needs_dept_faculty %}
                             <span class="badge bg-warning-subtle text-warning-emphasis">Dept-Staffed GE/OE</span>
                             {% else %}
                             <span class="badge bg-secondary-subtle text-secondary">External Dept</span>
@@ -95,9 +122,13 @@
                         </td>
                         <td>
                             <select name="imp_fac[]" class="form-select form-select-sm">
-                                <option value="">External (No Dept Staff)</option>
+                                <option value="">{% if s.is_lab %}— Select Lab Lead —{% else %}External (No Dept
+                                    Staff){% endif %}</option>
                                 {% for f in faculty_list %}
-                                <option value="{{ f.id }}">{{ f.initials }} — {{ f.name }}</option>
+                                <option value="{{ f.id }}" {% if s.lead_initials and
+                                    f.initials|upper==s.lead_initials|upper %}selected{% endif %}>
+                                    {{ f.initials }} — {{ f.name }}
+                                </option>
                                 {% endfor %}
                             </select>
                         </td>
@@ -247,7 +278,7 @@
                                 {% for h in [1,2,3,4,5] %}
                                 {% set fs = fixed_grid.get((d, h)) %}
                                 <td
-                                    class="p-1 {% if fs and fs.faculty_id %}bg-warning-subtle{% elif fs %}tt-cell-fixed{% endif %}">
+                                    class="p-1 {% if fs and fs.stream == 'Lab' %}bg-info-subtle{% elif fs and fs.faculty_id %}bg-warning-subtle{% elif fs %}tt-cell-fixed{% endif %}">
                                     <input type="text" name="fix_{{ d }}_{{ h }}"
                                         value="{{ fs.subject_label if fs else '' }}" list="fixedHints"
                                         placeholder="Open"
@@ -626,6 +657,17 @@
         const hrs = parseInt(opt.dataset.hrs || "3", 10);
         document.getElementById("addTimes1").value = isLab ? Math.max(1, Math.round(hrs / 2)) : hrs;
         toggleLabAssistFields();
+    }
+
+    function selectDetectedType(mode) {
+        document.querySelectorAll("#detectedSlotsTable tbody tr").forEach(tr => {
+            const chk = tr.querySelector(".detected-chk");
+            if (!chk) return;
+            const stype = tr.dataset.slotType;
+            if (mode === "all") chk.checked = true;
+            else if (mode === "none") chk.checked = false;
+            else chk.checked = (stype === mode);
+        });
     }
 
     document.addEventListener("DOMContentLoaded", toggleLabAssistFields);
