@@ -87,9 +87,14 @@
                 below.</div>
         </div>
         {% if leave_plan %}
-        <button type="button" class="btn btn-soft btn-sm" onclick="copySubstitutionSlip()">
-            <i class="bi bi-clipboard-check me-1"></i>Copy Substitution Notice
-        </button>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-navy btn-sm" onclick="aiAutoAssignSubs()">
+                <i class="bi bi-stars me-1"></i>AI Auto-Assign Best Fit
+            </button>
+            <button type="button" class="btn btn-soft btn-sm" onclick="copySubstitutionSlip()">
+                <i class="bi bi-clipboard-check me-1"></i>Copy Substitution Notice
+            </button>
+        </div>
         {% endif %}
     </div>
 
@@ -111,7 +116,9 @@
                     <td><span class="badge bg-primary-subtle text-primary px-2 py-1">Hour {{ item.hour }}</span></td>
                     <td class="fw-semibold duty-cell">{{ item.duties|join(' | ') }}</td>
                     <td>
-                        <select class="form-select form-select-sm sub-select" data-hour="H{{ item.hour }}">
+                        <select class="form-select form-select-sm sub-select" data-hour="H{{ item.hour }}"
+                            data-ai-pick="{{ item.ai_pick_value }}" data-ai-reason="{{ item.ai_reason }}"
+                            onchange="clearAiBadge(this)">
                             <option value="">— Select Substitute ({{ item.candidates|length }} free) —</option>
                             {% for c in item.candidates %}
                             <option value="{{ c.faculty.initials }} — {{ c.faculty.name }}">
@@ -121,6 +128,7 @@
                             </option>
                             {% endfor %}
                         </select>
+                        <div class="ai-reason-text small mt-1 d-none"></div>
                     </td>
                 </tr>
                 {% endfor %}
@@ -265,6 +273,48 @@
 </div>
 
 <script>
+    function aiAutoAssignSubs() {
+        const selects = document.querySelectorAll("#leavePlanTable .sub-select");
+        let assigned = 0;
+
+        selects.forEach(sel => {
+            const pick = sel.dataset.aiPick || "";
+            const reason = sel.dataset.aiReason || "";
+            const badge = sel.parentElement.querySelector(".ai-reason-text");
+
+            if (pick) {
+                sel.value = pick;
+                sel.classList.add("border-primary");
+                if (badge) {
+                    badge.className = "ai-reason-text small text-primary mt-1";
+                    badge.innerHTML = `<i class="bi bi-stars me-1"></i><strong>AI Pick:</strong> ${reason}`;
+                }
+                assigned++;
+            } else {
+                sel.value = "";
+                if (badge) {
+                    badge.className = "ai-reason-text small text-danger mt-1";
+                    badge.innerHTML = `<i class="bi bi-exclamation-circle me-1"></i>${reason}`;
+                }
+            }
+        });
+
+        const fb = document.getElementById("copyFeedback");
+        if (fb && assigned > 0) {
+            fb.className = "small text-primary fw-semibold mt-2";
+            fb.innerHTML = `<i class="bi bi-stars me-1"></i>AI assigned best-fit substitutes for ${assigned} hour(s). Review or copy notice above.`;
+        }
+    }
+
+    function clearAiBadge(sel) {
+        sel.classList.remove("border-primary");
+        const badge = sel.parentElement.querySelector(".ai-reason-text");
+        if (badge) {
+            badge.className = "ai-reason-text small text-muted mt-1";
+            badge.textContent = sel.value ? "Manually selected" : "";
+        }
+    }
+
     function copySubstitutionSlip() {
         const tbl = document.getElementById("leavePlanTable");
         if (!tbl) return;
@@ -283,7 +333,8 @@
         navigator.clipboard.writeText(lines.join("\n")).then(() => {
             const fb = document.getElementById("copyFeedback");
             if (fb) {
-                fb.classList.remove("d-none");
+                fb.className = "small text-success fw-semibold mt-2";
+                fb.innerHTML = `<i class="bi bi-check2 me-1"></i>Substitution summary copied to clipboard!`;
                 setTimeout(() => fb.classList.add("d-none"), 3000);
             }
         });

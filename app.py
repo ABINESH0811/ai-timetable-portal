@@ -1089,24 +1089,108 @@ def substitutions():
         selected_day, selected_hour, preferred_stream=stream_filter
     )
 
-    # Full-day leave coverage plan (when an absent faculty member is chosen)
+    # Full-day leave coverage plan + multi-hour AI Best-Fit optimizer
     absent_faculty = fac_by_id.get(absent_id) if absent_id else None
     leave_plan = []
     if absent_faculty:
         absent_ini = absent_faculty.initials.upper()
+        target_stream = (
+            stream_filter if stream_filter != "All" else (absent_faculty.stream or "Commerce")
+        )
+
+        # Track simulated load across the day so AI spreads substitutions fairly
+        sim_day_hours = {
+            f.initials.upper(): set(day_hours_map.get((selected_day, f.initials.upper()), set()))
+            for f in active_faculty
+        }
+        sim_cycle_load = {
+            f.initials.upper(): len(cycle_slots_map.get(f.initials.upper(), set()))
+            for f in active_faculty
+        }
+        sim_sub_count = defaultdict(int)
+
+        def _makes_3_streak(hours_set, hr):
+            return (
+                ((hr - 1) in hours_set and (hr + 1) in hours_set)
+                or ((hr - 1) in hours_set and (hr - 2) in hours_set)
+                or ((hr + 1) in hours_set and (hr + 2) in hours_set)
+            )
+
         for hr in range(1, 6):
             duties = busy_map.get((selected_day, hr, absent_ini), [])
             if not duties:
                 continue
+
             candidates, _ = _build_slot_availability(
                 selected_day, hr,
                 preferred_stream=stream_filter,
                 exclude_ini=absent_ini,
             )
+
+            ai_pick_value = ""
+            ai_reason = "No free staff available under current filter"
+
+            if candidates:
+                is_lab_duty = any("(Lab)" in d or "LAB" in d.upper() for d in duties)
+                preferred_for_hr = (
+                    "Computer" if (is_lab_duty and stream_filter == "All") else target_stream
+                )
+
+                def _ai_score(cand):
+                    f = cand["faculty"]
+                    ini = f.initials.upper()
+                    hrs_today = sim_day_hours[ini]
+                    streak = _makes_3_streak(hrs_today, hr)
+                    over_cap = sim_cycle_load[ini] >= f.max_hours
+                    stream_rank = (
+                        0 if f.stream.lower() == preferred_for_hr.lower()
+                        else (1 if f.stream.lower() == "hybrid" else 2)
+                    )
+                    hod_tiebreak = 1 if f.designation.lower() == "hod" else 0
+                    return (
+                        sim_sub_count[ini],        # 1. Spread subs across different staff
+                        1 if streak else 0,        # 2. Avoid 3 consecutive teaching hours
+                        stream_rank,               # 3. Exact stream -> Hybrid -> Other
+                        1 if over_cap else 0,      # 4. Prefer staff under max_hours cap
+                        len(hrs_today),            # 5. Fewest hours today
+                        sim_cycle_load[ini],       # 6. Lightest overall cycle load
+                        hod_tiebreak,              # 7. Spare HoD on exact ties
+                        ini,
+                    )
+
+                best = min(candidates, key=_ai_score)
+                bf = best["faculty"]
+                b_ini = bf.initials.upper()
+                had_streak = _makes_3_streak(sim_day_hours[b_ini], hr)
+                before_today = len(sim_day_hours[b_ini])
+
+                # Build concise explanation shown when AI button is clicked
+                reasons = []
+                if bf.stream.lower() == preferred_for_hr.lower():
+                    reasons.append(f"{bf.stream} match")
+                elif bf.stream.lower() == "hybrid":
+                    reasons.append("Hybrid fit")
+                else:
+                    reasons.append(f"{bf.stream} fallback")
+                reasons.append(f"{before_today}/5 hrs today")
+                reasons.append("No 3-hr streak" if not had_streak else "3-hr streak unavoidable")
+                if sim_cycle_load[b_ini] < bf.max_hours:
+                    reasons.append(f"Cycle {sim_cycle_load[b_ini]}/{bf.max_hours}")
+
+                ai_pick_value = f"{bf.initials} — {bf.name}"
+                ai_reason = " · ".join(reasons)
+
+                # Commit simulated pick so the next affected hour balances around it
+                sim_day_hours[b_ini].add(hr)
+                sim_cycle_load[b_ini] += 1
+                sim_sub_count[b_ini] += 1
+
             leave_plan.append({
                 "hour": hr,
                 "duties": duties,
                 "candidates": candidates,
+                "ai_pick_value": ai_pick_value,
+                "ai_reason": ai_reason,
             })
 
     return render_template(
