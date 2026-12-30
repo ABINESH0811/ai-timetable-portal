@@ -97,24 +97,41 @@ def validate_inputs(classes, faculty_list, external_duties, settings):
                 f"exceeding the {max_slots}-hour cycle."
             )
 
-    # 2. Check faculty total hours vs 30 (hard) and vs designation cap (warning)
+    # 2. Check faculty total hours & pre-locked slot clashes (External duties + Fixed GE/OE/Labs)
     fac_hours = defaultdict(int)
-    for duty in external_duties:
-        fac_hours[duty.faculty.initials] += 1
+    fixed_busy_check = defaultdict(list)
 
-    # Must align with `for duty` above (4 spaces, NOT nested inside it)
+    for duty in external_duties:
+        if duty.faculty:
+            ini = duty.faculty.initials.strip().upper()
+            fac_hours[ini] += 1
+            fixed_busy_check[(duty.day_order, duty.hour_slot, ini)].append(
+                f"External ({duty.label})"
+            )
+
     for ac in classes:
         for fs in ac.fixed_slots:
-            if fs.faculty_id and fs.faculty:
-                fac_hours[fs.faculty.initials] += 1
+            for ini in fs.staff_initials_list():
+                fac_hours[ini] += 1
+                fixed_busy_check[(fs.day_order, fs.hour_slot, ini)].append(
+                    f"{ac.display_name} ({fs.subject_label})"
+                )
+
+    day_names = ["A", "B", "C", "D", "E", "F"]
+    for (d, h, ini), places in sorted(fixed_busy_check.items()):
+        if len(places) > 1:
+            day_lbl = day_names[d] if 0 <= d < len(day_names) else str(d)
+            errors.append(
+                f"Pre-locked clash for {ini} on Day {day_lbl} H{h}: {' vs '.join(places)}."
+            )
 
     groups = _build_groups(classes)
     for g in groups:
         for offset_staff in g["per_hour_staff"]:
             for ini in offset_staff:
-                fac_hours[ini] += g["times"]
+                fac_hours[ini.strip().upper()] += g["times"]
 
-    fac_by_ini = {f.initials: f for f in faculty_list}
+    fac_by_ini = {f.initials.strip().upper(): f for f in faculty_list}
     for ini, total_h in sorted(fac_hours.items()):
         f = fac_by_ini.get(ini)
         if total_h > max_slots:
@@ -135,21 +152,23 @@ def _solve_once(classes, groups, faculty_list, external_duties, settings, max_la
 
     model = cp_model.CpModel()
 
-    # Pre-blocked cells for classes (FixedSlots) and faculty (ExternalDuties like BCA)
+    # Pre-blocked cells for classes (FixedSlots) and faculty (ExternalDuties + Fixed GE/OE/Labs)
     class_fixed = defaultdict(set)
+    fixed_lab_usage = defaultdict(int)
     for ac in classes:
         for fs in ac.fixed_slots:
             class_fixed[ac.id].add((fs.day_order, fs.hour_slot - 1))
+            if fs.is_lab_slot:
+                fixed_lab_usage[(fs.day_order, fs.hour_slot - 1)] += 1
 
     fac_busy = defaultdict(set)
     for duty in external_duties:
-        fac_busy[duty.faculty.initials].add((duty.day_order, duty.hour_slot - 1))
+        fac_busy[duty.faculty.initials.upper()].add((duty.day_order, duty.hour_slot - 1))
 
-    # Must align with `for duty` above (4 spaces, NOT nested inside it)
     for ac in classes:
         for fs in ac.fixed_slots:
-            if fs.faculty_id and fs.faculty:
-                fac_busy[fs.faculty.initials].add((fs.day_order, fs.hour_slot - 1))
+            for ini in fs.staff_initials_list():
+                fac_busy[ini].add((fs.day_order, fs.hour_slot - 1))
 
     hod_initials = {f.initials for f in faculty_list if f.designation.strip().lower() == "hod"}
 
@@ -230,11 +249,14 @@ def _solve_once(classes, groups, faculty_list, external_duties, settings, max_la
         if len(vars_list) > 1:
             model.Add(sum(vars_list) <= 1)
 
-    # Hard 4: Computer lab room capacity per (day, hour)
+    # Hard 4: Computer lab room capacity per (day, hour), accounting for pre-locked fixed labs
     if max_lab_rooms is not None:
-        for vars_list in lab_slot_vars.values():
-            if len(vars_list) > max_lab_rooms:
-                model.Add(sum(vars_list) <= max_lab_rooms)
+        for (d, hh), vars_list in lab_slot_vars.items():
+            remaining_rooms = max_lab_rooms - fixed_lab_usage.get((d, hh), 0)
+            if remaining_rooms <= 0:
+                model.Add(sum(vars_list) == 0)
+            elif len(vars_list) > remaining_rooms:
+                model.Add(sum(vars_list) <= remaining_rooms)
 
     # --- Soft Objectives (Quality & Workload Comfort) ---
 
@@ -324,6 +346,8 @@ def _solve_once(classes, groups, faculty_list, external_duties, settings, max_la
                         "allocation_id": alloc.id,
                     })
 
+    for slot_key, cnt in fixed_lab_usage.items():
+        lab_usage[slot_key] += cnt
     max_labs_used = max(lab_usage.values(), default=0)
     return {"status": status_name, "placements": placements, "max_labs_used": max_labs_used}, None
 

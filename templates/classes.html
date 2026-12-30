@@ -55,6 +55,11 @@
                     <input class="form-check-input" type="checkbox" name="apply_all_year_sections" id="impAllYr">
                     <label class="form-check-label" for="impAllYr">All sections of that year</label>
                 </div>
+                <div class="form-check form-check-inline small m-0">
+                    <input class="form-check-input" type="checkbox" name="remove_duplicate_lab_allocs" id="impCleanLabs"
+                        checked>
+                    <label class="form-check-label" for="impCleanLabs">Replace old AI lab rows</label>
+                </div>
                 <button type="submit" class="btn btn-navy btn-sm">Apply Selected</button>
             </div>
         </div>
@@ -82,6 +87,7 @@
                         <th>Detected Label</th>
                         <th>Type</th>
                         <th>Dept Faculty (Lead)</th>
+                        <th>Lab Assist</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -131,6 +137,22 @@
                                 </option>
                                 {% endfor %}
                             </select>
+                        </td>
+                        <td>
+                            {% if s.is_lab %}
+                            <select name="imp_assist[]" class="form-select form-select-sm">
+                                <option value="">— None —</option>
+                                {% for f in faculty_list %}
+                                <option value="{{ f.initials }}" {% if s.assist_initials and
+                                    f.initials|upper==s.assist_initials|upper %}selected{% endif %}>
+                                    {{ f.initials }} — {{ f.name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                            {% else %}
+                            <input type="hidden" name="imp_assist[]" value="">
+                            <span class="text-muted small">—</span>
+                            {% endif %}
                         </td>
                     </tr>
                     {% endfor %}
@@ -230,15 +252,15 @@
             </div>
         </div>
 
-        <!-- Step 1: Pre-Lock Fixed Slots (External + Dept-Staffed GE/OE) -->
+        <!-- Step 1: Pre-Lock Fixed Slots (External, GE/OE & Shared Labs) -->
         <div class="card-soft p-4 mb-4">
             <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
                 <div>
                     <h5 class="fw-bold mb-0"><i class="bi bi-lock-fill text-secondary me-2"></i>1. Pre-Lock Fixed
-                        Periods (External &amp; GE / OE)</h5>
+                        Periods (External, GE / OE &amp; Shared Labs)</h5>
                     <div class="small text-muted">Leave faculty as <strong>External</strong> for
-                        Tamil/English/Maths/EVS/HE/Ethics. Select a <strong>Department Faculty</strong> for III UG
-                        <strong>GE</strong> or PG <strong>OE</strong> slots.
+                        Tamil/English/Maths/EVS/HE/Ethics. Select a <strong>Lead</strong> for GE/OE or Labs, and set
+                        <strong>+ Lab Assist</strong> per hour for shared lab slots.
                     </div>
                 </div>
             </div>
@@ -278,18 +300,30 @@
                                 {% for h in [1,2,3,4,5] %}
                                 {% set fs = fixed_grid.get((d, h)) %}
                                 <td
-                                    class="p-1 {% if fs and fs.stream == 'Lab' %}bg-info-subtle{% elif fs and fs.faculty_id %}bg-warning-subtle{% elif fs %}tt-cell-fixed{% endif %}">
+                                    class="p-1 {% if fs and fs.is_lab_slot %}bg-info-subtle{% elif fs and fs.faculty_id %}bg-warning-subtle{% elif fs %}tt-cell-fixed{% endif %}">
                                     <input type="text" name="fix_{{ d }}_{{ h }}"
                                         value="{{ fs.subject_label if fs else '' }}" list="fixedHints"
                                         placeholder="Open"
                                         class="form-control form-control-sm text-center border-0 bg-transparent fw-semibold mb-1">
                                     <select name="fix_fac_{{ d }}_{{ h }}"
-                                        class="form-select form-select-sm py-0 text-muted" style="font-size: 0.72rem;">
+                                        class="form-select form-select-sm py-0 text-muted mb-1"
+                                        style="font-size: 0.72rem;">
                                         <option value="">External / None</option>
                                         {% for f in faculty_list %}
                                         <option value="{{ f.id }}" {% if fs and fs.faculty_id==f.id %}selected{% endif
                                             %}>
                                             {{ f.initials }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                    <select name="fix_assist_{{ d }}_{{ h }}"
+                                        class="form-select form-select-sm py-0 text-info-emphasis"
+                                        style="font-size: 0.68rem;">
+                                        <option value="">+ Lab Assist</option>
+                                        {% for f in faculty_list %}
+                                        <option value="{{ f.initials }}" {% if fs and fs.assist_faculty_initials and
+                                            fs.assist_faculty_initials|upper==f.initials|upper %}selected{% endif %}>
+                                            + {{ f.initials }}
                                         </option>
                                         {% endfor %}
                                     </select>
@@ -310,6 +344,12 @@
                     <option value="Religion / Ethics">
                     <option value="GE-TQM">
                     <option value="OE">
+                    <option value="LAB-C">
+                    <option value="LAB-Excel">
+                    <option value="LAB-R">
+                    <option value="Tally LAB">
+                    <option value="LAB-Python">
+                    <option value="SPSS LAB">
                 </datalist>
 
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -317,7 +357,8 @@
                         <input class="form-check-input" type="checkbox" name="apply_all_sections" id="applyAll">
                         <label class="form-check-label small fw-semibold" for="applyAll">
                             Copy fixed time slots to all Year {{ selected_class.year_of_study }} sections (keeps GE/OE
-                            faculty separate per section)
+                            &amp;
+                            Lab faculty separate per section)
                         </label>
                     </div>
                     <button type="submit" class="btn btn-navy btn-sm px-4">

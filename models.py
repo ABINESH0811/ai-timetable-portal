@@ -112,22 +112,40 @@ class AcademicClass(db.Model):
 
 
 class FixedSlot(db.Model):
-    """Pre-locked fixed periods: external (Tamil/English/Maths) OR dept-staffed (GE/OE)."""
+    """Pre-locked fixed periods: external (Tamil/English/Maths), dept-staffed (GE/OE), or shared Labs."""
     __tablename__ = "fixed_slots"
     id = db.Column(db.Integer, primary_key=True)
     class_id = db.Column(db.Integer, db.ForeignKey("academic_classes.id"), nullable=False)
     day_order = db.Column(db.Integer, nullable=False)              # 0=A ... 5=F
     hour_slot = db.Column(db.Integer, nullable=False)              # 1..5
-    subject_label = db.Column(db.String(64), nullable=False)       # Tamil, Allied Maths, GE-TQM, OE...
+    subject_label = db.Column(db.String(64), nullable=False)       # Tamil, Allied Maths, GE-TQM, LAB-C...
     course_id = db.Column(db.Integer, db.ForeignKey("courses.id"), nullable=True)
-    faculty_id = db.Column(db.Integer, db.ForeignKey("faculty.id"), nullable=True)  # Set for GE / OE
-    stream = db.Column(db.String(20), nullable=False, default="External")  # External | Commerce | Computer | Hybrid
+    faculty_id = db.Column(db.Integer, db.ForeignKey("faculty.id"), nullable=True)  # Lead for GE / OE / Lab
+    assist_faculty_initials = db.Column(db.String(64), nullable=True)               # Per-hour Lab Assistant (e.g. "VF")
+    stream = db.Column(db.String(20), nullable=False, default="External")  # External | Commerce | Computer | Hybrid | Lab
 
     faculty = db.relationship("Faculty")
 
     __table_args__ = (
         db.UniqueConstraint("class_id", "day_order", "hour_slot", name="uq_fixed_class_slot"),
     )
+
+    @property
+    def is_lab_slot(self) -> bool:
+        lbl = (self.subject_label or "").lower()
+        return (self.stream or "").lower() == "lab" or "lab" in lbl or "practical" in lbl
+
+    def staff_initials_list(self) -> list[str]:
+        """Returns [LEAD] or [LEAD, ASSIST] for solver blocking, workload, and display."""
+        staff = []
+        if self.faculty_id and self.faculty:
+            staff.append(self.faculty.initials.strip().upper())
+        if self.assist_faculty_initials:
+            for tok in self.assist_faculty_initials.replace("+", ",").split(","):
+                ini = tok.strip().upper()
+                if ini and ini not in staff:
+                    staff.append(ini)
+        return staff
 
 
 class CourseAllocation(db.Model):

@@ -6,7 +6,7 @@ from flask import (
     flash, session, jsonify, send_file
 )
 from werkzeug.utils import secure_filename
-
+from sqlalchemy import inspect, text 
 from models import (
     db, AdminUser, DepartmentSetting, SyllabusVersion, Course,
     Faculty, FacultyExternalDuty, AcademicClass, FixedSlot,
@@ -62,6 +62,12 @@ def init_defaults():
 
 with app.app_context():
     db.create_all()
+    insp = inspect(db.engine)
+    if "fixed_slots" in insp.get_table_names():
+        fs_cols = {c["name"] for c in insp.get_columns("fixed_slots")}
+        if "assist_faculty_initials" not in fs_cols:
+            db.session.execute(text("ALTER TABLE fixed_slots ADD COLUMN assist_faculty_initials VARCHAR(64)"))
+            db.session.commit()
     init_defaults()
 
 
@@ -445,11 +451,11 @@ def classes_setup():
                     year_of_study=ac.year_of_study,
                 ).all()
 
+            fac_lookup = {f.id: f.initials.upper() for f in Faculty.query.all()}
             for target in targets:
-                # Preserve existing per-section faculty on sibling sections when copying time slots
                 prev_fac = {
-                    (fs.day_order, fs.hour_slot): fs.faculty_id
-                    for fs in target.fixed_slots if fs.faculty_id
+                    (fs.day_order, fs.hour_slot): (fs.faculty_id, fs.assist_faculty_initials)
+                    for fs in target.fixed_slots if fs.faculty_id or fs.assist_faculty_initials
                 }
                 FixedSlot.query.filter_by(class_id=target.id).delete()
                 for d in range(6):
@@ -458,15 +464,26 @@ def classes_setup():
                         if not val:
                             continue
                         raw_fid = request.form.get(f"fix_fac_{d}_{h}", "").strip()
+                        raw_assist = request.form.get(f"fix_assist_{d}_{h}", "").strip().upper()
+
                         if target.id == ac.id:
                             fac_id = int(raw_fid) if raw_fid else None
+                            assist_ini = raw_assist or None
                         else:
-                            # Never duplicate the same teacher across two sections at the exact same slot
-                            fac_id = prev_fac.get((d, h)) if raw_fid else None
-                        stream = "Commerce" if fac_id else "External"
+                            prev_fid, prev_assist = prev_fac.get((d, h), (None, None))
+                            fac_id = prev_fid if raw_fid else None
+                            assist_ini = prev_assist if raw_assist else None
+
+                        # Avoid duplicating Lead as Assist
+                        if fac_id and assist_ini and fac_lookup.get(fac_id) == assist_ini:
+                            assist_ini = None
+
+                        is_lab_lbl = ("lab" in val.lower()) or ("practical" in val.lower())
+                        stream = "Lab" if is_lab_lbl else ("Commerce" if fac_id else "External")
                         db.session.add(FixedSlot(
                             class_id=target.id, day_order=d, hour_slot=h,
-                            subject_label=val, faculty_id=fac_id, stream=stream
+                            subject_label=val, faculty_id=fac_id,
+                            assist_faculty_initials=assist_ini, stream=stream
                         ))
             db.session.commit()
             if apply_all:
@@ -500,52 +517,127 @@ def classes_setup():
                 flash(f"Could not parse timetable PDF: {exc}", "danger")
 
         elif action == "apply_detected_fixed":
-            target_class_id = int(request.form.get("target_class_id"))
+            raw_target = (request.form.get("target_class_id") or "").strip()
             apply_all_yr = ("apply_all_year_sections" in request.form)
-            ac = AcademicClass.query.get_or_404(target_class_id)
-            targets = (
-                AcademicClass.query.filter_by(
-                    academic_year=ac.academic_year,
-                    semester_type=ac.semester_type,
-                    program_type=ac.program_type,
-                    year_of_study=ac.year_of_study,
-                ).all()
-                if apply_all_yr else [ac]
-            )
+            remove_dup_labs = ("remove_duplicate_lab_allocs" in request.form)
+            auto_match = (raw_target == "AUTO")
 
             selected_indices = set(request.form.getlist("include_idx[]"))
             days = request.form.getlist("imp_day[]")
             hours = request.form.getlist("imp_hour[]")
             labels = request.form.getlist("imp_label[]")
             fac_ids = request.form.getlist("imp_fac[]")
+            assists = request.form.getlist("imp_assist[]")
+            slot_types = request.form.getlist("imp_type[]")
+            ptypes = request.form.getlist("imp_ptype[]")
+            years = request.form.getlist("imp_year[]")
+            sections = request.form.getlist("imp_sec[]")
+
+            all_classes_list = AcademicClass.query.all()
+            fac_lookup = {f.id: f.initials.upper() for f in Faculty.query.all()}
+            redirect_cid = None
+            ac = None
+            fixed_targets = []
+
+            if not auto_match:
+                target_class_id = int(raw_target)
+                redirect_cid = target_class_id
+                ac = AcademicClass.query.get_or_404(target_class_id)
+                fixed_targets = (
+                    AcademicClass.query.filter_by(
+                        academic_year=ac.academic_year,
+                        semester_type=ac.semester_type,
+                        program_type=ac.program_type,
+                        year_of_study=ac.year_of_study,
+                    ).all()
+                    if apply_all_yr else [ac]
+                )
 
             applied = 0
+            touched_classes = set()
+            classes_with_new_labs = set()
+
             for idx_str in selected_indices:
                 i = int(idx_str)
                 d, h = int(days[i]), int(hours[i])
                 lbl = labels[i].strip()
                 raw_f = fac_ids[i].strip()
+                raw_a = assists[i].strip().upper() if i < len(assists) else ""
+                stype = slot_types[i].strip().lower() if i < len(slot_types) else "external"
                 if not lbl:
                     continue
+
+                if auto_match:
+                    row_ptype = ptypes[i].strip().upper()
+                    row_yr = int(years[i])
+                    row_sec = sections[i].strip().upper()
+                    targets = [
+                        c for c in all_classes_list
+                        if c.program_type.upper() == row_ptype
+                        and c.year_of_study == row_yr
+                        and (not row_sec or c.section.upper() == row_sec)
+                    ]
+                else:
+                    targets = fixed_targets
+
                 for target in targets:
                     existing = FixedSlot.query.filter_by(class_id=target.id, day_order=d, hour_slot=h).first()
-                    fac_id = (int(raw_f) if raw_f else None) if target.id == ac.id else None
+                    if auto_match:
+                        assign_staff = (len(targets) == 1)
+                    else:
+                        assign_staff = bool(ac and target.id == ac.id)
+
+                    fac_id = (int(raw_f) if raw_f else None) if assign_staff else None
+                    assist_ini = (raw_a or None) if (assign_staff and stype == "lab") else None
+                    if fac_id and assist_ini and fac_lookup.get(fac_id) == assist_ini:
+                        assist_ini = None
+
+                    if stype == "lab":
+                        stream_val = "Lab"
+                        classes_with_new_labs.add(target.id)
+                    elif fac_id:
+                        stream_val = "Commerce"
+                    else:
+                        stream_val = "External"
+
                     if existing:
                         existing.subject_label = lbl
+                        existing.stream = stream_val
                         if fac_id is not None:
                             existing.faculty_id = fac_id
-                            existing.stream = "Commerce"
+                        if stype == "lab":
+                            existing.assist_faculty_initials = assist_ini
                     else:
                         db.session.add(FixedSlot(
                             class_id=target.id, day_order=d, hour_slot=h,
                             subject_label=lbl, faculty_id=fac_id,
-                            stream="Commerce" if fac_id else "External",
+                            assist_faculty_initials=assist_ini,
+                            stream=stream_val,
                         ))
+                    touched_classes.add(target.id)
                 applied += 1
 
+            # Auto-remove old AI-scheduled lab allocations for classes that now have fixed labs
+            removed_ai_labs = 0
+            if remove_dup_labs and classes_with_new_labs:
+                old_lab_allocs = CourseAllocation.query.filter(
+                    CourseAllocation.class_id.in_(classes_with_new_labs),
+                    CourseAllocation.is_lab.is_(True),
+                ).all()
+                for old_a in old_lab_allocs:
+                    TimetableSlot.query.filter_by(allocation_id=old_a.id).update(
+                        {"allocation_id": None}, synchronize_session=False
+                    )
+                    db.session.delete(old_a)
+                    removed_ai_labs += 1
+
             db.session.commit()
-            flash(f"Applied {applied} detected fixed slot(s) to {len(targets)} class(es).", "success")
-            return redirect(url_for("classes_setup", class_id=target_class_id))
+            extra_msg = f" Cleared {removed_ai_labs} duplicate AI lab allocation(s)." if removed_ai_labs else ""
+            flash(
+                f"Applied {applied} detected fixed slot(s) across {len(touched_classes)} class(es).{extra_msg}",
+                "success",
+            )
+            return redirect(url_for("classes_setup", class_id=redirect_cid))
 
         elif action == "add_allocation":
             cid = int(request.form.get("class_id"))
@@ -771,9 +863,9 @@ def classes_setup():
             for ini in [x.strip().upper() for x in a.assist_faculty_initials.split(",") if x.strip()]:
                 if not a.lead_faculty or ini != a.lead_faculty.initials:
                     faculty_load[ini] += a.times_per_cycle
-    for fs in FixedSlot.query.filter(FixedSlot.faculty_id.isnot(None)).all():
-        if fs.faculty:
-            faculty_load[fs.faculty.initials] += 1
+    for fs in FixedSlot.query.all():
+        for ini in fs.staff_initials_list():
+            faculty_load[ini] += 1
     for duty in FacultyExternalDuty.query.all():
         if duty.faculty:
             faculty_load[duty.faculty.initials] += 1
@@ -991,18 +1083,19 @@ def substitutions():
                 day_hours_map[(slot.day_order, ini)].add(slot.hour_slot)
                 cycle_slots_map[ini].add((slot.day_order, slot.hour_slot))
 
-    # 2. Pre-locked fixed slots assigned to department staff (safety net if edited after generation)
-    for fs in FixedSlot.query.filter(FixedSlot.faculty_id.isnot(None)).all():
-        fac = fac_by_id.get(fs.faculty_id)
-        if not fac:
+    # 2. Pre-locked fixed slots assigned to department staff (GE/OE + Fixed Lab Lead & Assist)
+    for fs in FixedSlot.query.all():
+        staff_list = fs.staff_initials_list()
+        if not staff_list:
             continue
-        ini = fac.initials.upper()
         cls_name = class_by_id.get(fs.class_id, f"Class #{fs.class_id}")
-        key = (fs.day_order, fs.hour_slot, ini)
-        if not any(cls_name in item for item in busy_map[key]):
-            busy_map[key].append(f"{cls_name} — {fs.subject_label} (Fixed)")
-        day_hours_map[(fs.day_order, ini)].add(fs.hour_slot)
-        cycle_slots_map[ini].add((fs.day_order, fs.hour_slot))
+        tag = "Fixed Lab" if fs.is_lab_slot else "Fixed"
+        for ini in staff_list:
+            key = (fs.day_order, fs.hour_slot, ini)
+            if not any(cls_name in item for item in busy_map[key]):
+                busy_map[key].append(f"{cls_name} — {fs.subject_label} ({tag})")
+            day_hours_map[(fs.day_order, ini)].add(fs.hour_slot)
+            cycle_slots_map[ini].add((fs.day_order, fs.hour_slot))
 
     # 3. Cross-department external duties (e.g., BCA Theory / BCA Lab)
     ext_query = FacultyExternalDuty.query
