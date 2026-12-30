@@ -1,35 +1,179 @@
 {% extends "base.html" %}
-{% block title %}Admin Login{% endblock %}
+{% block title %}Admin Login — Dept. of Commerce Computer Applications{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center align-items-center" style="min-height: 74vh;">
-    <div class="col-md-5 col-lg-4">
-        <div class="card-soft p-4 p-md-5">
-            <div class="text-center mb-4">
-                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
-                    style="width: 58px; height: 58px; background: var(--navy-light); color: var(--navy);">
-                    <i class="bi bi-calendar3-week-fill fs-3"></i>
-                </div>
-                <h4 class="fw-bold mb-1" style="color: var(--navy);">Admin Sign In</h4>
-                <div class="small text-muted">{{ dept_settings.college_name }}</div>
-                <div class="small text-muted">{{ dept_settings.department_name }}</div>
+<style>
+    .college-masthead {
+        background: #ffffff;
+        border: 1px solid rgba(15, 39, 71, 0.10);
+        border-top: 4px solid var(--navy);
+        border-radius: 14px;
+        box-shadow: 0 6px 22px rgba(15, 39, 71, 0.06);
+    }
+
+    .college-logo-img {
+        width: 82px;
+        height: 82px;
+        object-fit: contain;
+    }
+
+    .college-logo-fallback {
+        width: 82px;
+        height: 82px;
+        background: var(--navy-light);
+        color: var(--navy);
+        border: 2px solid rgba(15, 39, 71, 0.15);
+    }
+
+    .college-title {
+        color: var(--navy);
+        letter-spacing: 0.4px;
+        font-size: clamp(1.15rem, 2.2vw, 1.55rem);
+        line-height: 1.25;
+    }
+
+    .college-accred {
+        font-size: 0.78rem;
+        line-height: 1.45;
+        color: #495057;
+    }
+
+    .nirf-pill {
+        background: rgba(15, 39, 71, 0.07);
+        color: var(--navy);
+        border: 1px solid rgba(15, 39, 71, 0.14);
+        font-size: 0.76rem;
+        font-weight: 600;
+    }
+
+    .dept-logo-img {
+        width: 68px;
+        height: 68px;
+        object-fit: contain;
+    }
+
+    .dept-logo-fallback {
+        width: 68px;
+        height: 68px;
+        background: var(--navy-light);
+        color: var(--navy);
+        border: 2px solid rgba(15, 39, 71, 0.15);
+    }
+
+    .dept-heading {
+        color: var(--navy);
+        letter-spacing: 0.6px;
+        font-size: 0.98rem;
+        line-height: 1.35;
+    }
+
+    .login-square-card {
+        border-radius: 14px;
+        border: 1px solid rgba(15, 39, 71, 0.10);
+        box-shadow: 0 12px 30px rgba(15, 39, 71, 0.08);
+    }
+</style>
+
+<!-- Top Official College Masthead -->
+<div class="college-masthead px-3 px-md-4 py-3 mb-4">
+    <div
+        class="d-flex flex-column flex-md-row align-items-center justify-content-center gap-3 text-center text-md-start">
+        <div class="flex-shrink-0">
+            <img src="{{ url_for('static', filename='images/college_logo.png') }}" alt="St. Joseph's College Logo"
+                class="college-logo-img"
+                onerror="this.classList.add('d-none'); this.nextElementSibling.classList.remove('d-none');">
+            <div
+                class="college-logo-fallback rounded-circle d-none d-inline-flex align-items-center justify-content-center">
+                <i class="bi bi-mortarboard-fill fs-1"></i>
+            </div>
+        </div>
+
+        <div class="text-center">
+            <h1 class="college-title fw-bold mb-1">ST. JOSEPH&rsquo;S COLLEGE (AUTONOMOUS)</h1>
+            <div class="college-accred">
+                Accredited at <strong>A++ Grade (Cycle IV)</strong> by NAAC, Special Heritage Status Awarded by UGC<br
+                    class="d-none d-md-inline">
+                College with Potential for Excellence by UGC, DBT &ndash; STAR &amp; DST &ndash; FIST Sponsored College
+            </div>
+            <div class="d-flex flex-wrap align-items-center justify-content-center gap-2 mt-2">
+                <span class="badge rounded-pill nirf-pill px-3 py-1">
+                    <i class="bi bi-award-fill me-1"></i>25th Rank in NIRF 2025
+                </span>
+                <span class="small fw-semibold text-secondary">
+                    <i class="bi bi-geo-alt-fill me-1"></i>Tiruchirappalli &ndash; 620 002, Tamil Nadu, India
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Centered Department Banner + Login Square -->
+<div class="row justify-content-center align-items-center py-2">
+    <div class="col-11 col-sm-9 col-md-6 col-lg-4">
+
+        <!-- Department Logo & Title Above Login Card -->
+        <div class="text-center mb-3">
+            <img src="{{ url_for('static', filename='images/dept_logo.png') }}"
+                alt="Department of Commerce Computer Applications Logo" class="dept-logo-img mb-2"
+                onerror="this.classList.add('d-none'); this.nextElementSibling.classList.remove('d-none');">
+            <div
+                class="dept-logo-fallback rounded-circle d-none d-inline-flex align-items-center justify-content-center mb-2">
+                <i class="bi bi-laptop fs-2"></i>
+            </div>
+            <h2 class="dept-heading fw-bold text-uppercase mb-1">
+                DEPARTMENT OF COMMERCE COMPUTER APPLICATIONS
+            </h2>
+            <div class="small text-muted">AI Timetable &amp; Academic Coordinator Portal</div>
+        </div>
+
+        <!-- Login Square Card -->
+        <div class="card-soft login-square-card p-4 p-md-4 bg-white">
+            <div class="text-center pb-3 mb-3 border-bottom">
+                <h5 class="fw-bold mb-0" style="color: var(--navy);">
+                    <i class="bi bi-shield-lock-fill me-1"></i>Admin Sign In
+                </h5>
             </div>
 
             <form method="POST">
                 <div class="mb-3">
-                    <label class="form-label fw-semibold small">Username</label>
-                    <input type="text" name="username" class="form-control" value="admin" required autofocus>
+                    <label for="loginUsername" class="form-label fw-semibold small text-secondary">Username</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light text-muted"><i class="bi bi-person-fill"></i></span>
+                        <input type="text" id="loginUsername" name="username" class="form-control" value="admin"
+                            placeholder="Enter username" required autofocus>
+                    </div>
                 </div>
+
                 <div class="mb-4">
-                    <label class="form-label fw-semibold small">Password</label>
-                    <input type="password" name="password" class="form-control" placeholder="Enter password" required>
+                    <label for="loginPassword" class="form-label fw-semibold small text-secondary">Password</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light text-muted"><i class="bi bi-key-fill"></i></span>
+                        <input type="password" id="loginPassword" name="password" class="form-control"
+                            placeholder="Enter password" required>
+                        <button type="button" class="btn btn-outline-secondary" id="togglePwdBtn"
+                            onclick="toggleLoginPassword()" tabindex="-1" title="Show/Hide Password">
+                            <i class="bi bi-eye" id="togglePwdIcon"></i>
+                        </button>
+                    </div>
                 </div>
-                <button type="submit" class="btn btn-navy w-100 py-2">
+
+                <button type="submit" class="btn btn-navy w-100 py-2 fw-semibold">
                     <i class="bi bi-box-arrow-in-right me-1"></i>Enter Coordinator Portal
                 </button>
             </form>
-
         </div>
+
     </div>
 </div>
+
+<script>
+    function toggleLoginPassword() {
+        const input = document.getElementById("loginPassword");
+        const icon = document.getElementById("togglePwdIcon");
+        if (!input || !icon) return;
+        const isHidden = input.type === "password";
+        input.type = isHidden ? "text" : "password";
+        icon.className = isHidden ? "bi bi-eye-slash" : "bi bi-eye";
+    }
+</script>
 {% endblock %}
