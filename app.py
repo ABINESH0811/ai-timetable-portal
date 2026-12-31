@@ -1779,7 +1779,26 @@ def faculty_register():
 
     return render_template("faculty_register.html")
 
+def ensure_faculty_columns():
+    insp = inspect(db.engine)
+    if not insp.has_table("faculty"):
+        return
+    existing_cols = {c["name"] for c in insp.get_columns("faculty")}
+    needed = {
+        "faculty_id": "VARCHAR(20)",
+        "email": "VARCHAR(120)",
+        "password_hash": "VARCHAR(255)",
+        "approval_status": "VARCHAR(20) NOT NULL DEFAULT 'approved'",
+    }
+    for col_name, col_def in needed.items():
+        if col_name not in existing_cols:
+            db.session.execute(text(f"ALTER TABLE faculty ADD COLUMN {col_name} {col_def}"))
+    db.session.commit()
 
+
+with app.app_context():
+    db.create_all()
+    ensure_faculty_columns()
 if __name__ == "__main__":
     with app.app_context():
         db.create_all()
