@@ -171,22 +171,14 @@ def _detect_run_clashes(run: TimetableRun):
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    if session.get("admin_id"):
-        return redirect(url_for("dashboard"))
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
-        password = request.form.get("password", "")
-        user = AdminUser.query.filter_by(username=username).first()
-        if user and user.check_password(password):
-            session["admin_id"] = user.id
-            session["admin_username"] = user.username
-            flash("Welcome back! Signed in as Administrator.", "success")
-            return redirect(url_for("dashboard"))
-        flash("Invalid username or password.", "danger")
-    if request.form.get("login_role") == "faculty":
-            identifier = (request.form.get("username") or "").strip().upper()
-            password = (request.form.get("password") or "").strip()
+        session.pop("_flashes", None)  # Prevent stale flashes from piling up
+        login_role = (request.form.get("login_role") or "hod").strip().lower()
+        username = (request.form.get("username") or "").strip()
+        password = (request.form.get("password") or "").strip()
 
+        if login_role == "faculty":
+            identifier = username.upper()
             fac = Faculty.query.filter(
                 db.or_(
                     db.func.upper(Faculty.initials) == identifier,
@@ -203,14 +195,29 @@ def login():
                 return redirect(url_for("login", role="faculty"))
 
             if fac.approval_status == "rejected":
-                flash("Your registration request was rejected by the HOD. Please contact the HOD.", "danger")
+                flash("Your registration request was rejected by the HOD. Please contact the department.", "danger")
                 return redirect(url_for("login", role="faculty"))
 
+            session.clear()
+            session["logged_in"] = True
             session["user"] = fac.initials
             session["role"] = "faculty"
             session["faculty_id"] = fac.id
             flash(f"Welcome, {fac.name}!", "success")
-            return redirect(url_for("faculty_portal"))  # update to your faculty landing route
+            return redirect(url_for("faculty_portal"))
+
+        # HOD Login branch (only runs when login_role == "hod")
+        if username == ADMIN_USERNAME and password == ADMIN_PASSWORD:  # keep your existing HOD credential check here
+            session.clear()
+            session["logged_in"] = True
+            session["user"] = username
+            session["role"] = "hod"
+            flash("Welcome back, HOD!", "success")
+            return redirect(url_for("dashboard"))  # keep your existing HOD dashboard endpoint name
+
+        flash("Invalid HOD username or password.", "danger")
+        return redirect(url_for("login", role="hod"))
+
     return render_template("login.html")
 
 
@@ -290,6 +297,15 @@ def hod_reject_faculty(fid):
     db.session.commit()
     flash(f"Rejected faculty registration: {fac.name} ({fac.initials}).", "warning")
     return redirect(request.referrer or "/")
+
+@app.route("/faculty/portal")
+def faculty_portal():
+    if session.get("role") != "faculty" or not session.get("faculty_id"):
+        flash("Please sign in through the Faculty Portal.", "warning")
+        return redirect(url_for("login", role="faculty"))
+
+    fac = Faculty.query.get_or_404(session["faculty_id"])
+    return render_template("faculty_portal.html", faculty=fac)
 
 
 # -------------------- SYLLABUS MANAGER & PDF PARSER --------------------
