@@ -84,7 +84,7 @@
                     </a>
                 </div>
                 {% elif session.get('role') == 'faculty' %}
-                <div class="d-flex align-items-center gap-3">
+                <div class="d-flex align-items-center gap-3 ms-auto my-2 my-lg-0">
                     <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
                         <i class="bi bi-mortarboard-fill text-primary me-1"></i>{{ session.get('faculty_name') or
                         session.get('user') }}
