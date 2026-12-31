@@ -214,10 +214,12 @@ def login():
 
         # HOD Login branch (only runs when login_role == "hod")
         # HOD Login branch (runs when login_role == "hod")
+        # HOD Login branch (runs when login_role == "hod")
         user = AdminUser.query.filter_by(username=username).first()
         if user and check_password_hash(user.password_hash, password):
             session.clear()
             session["admin_id"] = user.id
+            session["admin_username"] = user.username
             session["logged_in"] = True
             session["user"] = user.username
             session["role"] = "hod"
@@ -231,6 +233,14 @@ def login():
         return redirect(url_for("login", role="hod"))
 
     return render_template("login.html")
+
+@app.context_processor
+def inject_user_context():
+    return {
+        "admin_username": session.get("admin_username"),
+        "portal_role": session.get("role"),
+        "faculty_name": session.get("faculty_name"),
+    }
 
 
 @app.route("/logout")
