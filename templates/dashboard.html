@@ -177,6 +177,158 @@
   </div>
 </div>
 
+<!-- Faculty Exchange, Substitution & Permission/Leave Requests (HOD Approval Table) -->
+<div class="card-soft p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h5 class="fw-bold mb-0" style="color: var(--navy);">
+        <i class="bi bi-clipboard2-check-fill text-primary me-2"></i>Faculty Exchange, Substitution &amp; Leave Requests
+        {% if pending_action_count %}
+        <span class="badge rounded-pill bg-warning text-dark ms-1">{{ pending_action_count }} Pending</span>
+        {% else %}
+        <span class="badge rounded-pill bg-success-subtle text-success ms-1">All Reviewed</span>
+        {% endif %}
+      </h5>
+      <div class="small text-muted">
+        Approve or reject mutual hour exchanges, substitutions, single-hour permissions, and leave requests.
+      </div>
+    </div>
+
+    <!-- Filter Pills -->
+    <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Filter faculty requests">
+      <button type="button" class="btn btn-navy req-filter-btn active" data-filter="pending"
+        onclick="filterHodRequests('pending', this)">
+        Pending ({{ pending_action_count }})
+      </button>
+      <button type="button" class="btn btn-outline-secondary req-filter-btn" data-filter="mutual_exchange"
+        onclick="filterHodRequests('mutual_exchange', this)">
+        Exchange
+      </button>
+      <button type="button" class="btn btn-outline-secondary req-filter-btn" data-filter="substitution"
+        onclick="filterHodRequests('substitution', this)">
+        Substitution
+      </button>
+      <button type="button" class="btn btn-outline-secondary req-filter-btn" data-filter="leave_permission"
+        onclick="filterHodRequests('leave_permission', this)">
+        Leave / Permission
+      </button>
+      <button type="button" class="btn btn-outline-secondary req-filter-btn" data-filter="approved"
+        onclick="filterHodRequests('approved', this)">
+        Approved
+      </button>
+      <button type="button" class="btn btn-outline-secondary req-filter-btn" data-filter="rejected"
+        onclick="filterHodRequests('rejected', this)">
+        Rejected
+      </button>
+      <button type="button" class="btn btn-outline-secondary req-filter-btn" data-filter="all"
+        onclick="filterHodRequests('all', this)">
+        All ({{ faculty_action_requests|length }})
+      </button>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0" id="hodRequestsTable">
+      <thead class="table-light">
+        <tr>
+          <th>Faculty</th>
+          <th>Request Type</th>
+          <th>Date &amp; Slot</th>
+          <th>Swap / Substitute / Class</th>
+          <th>Reason</th>
+          <th class="text-center">Status</th>
+          <th class="text-end" style="min-width: 240px;">HOD Decision</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in faculty_action_requests %}
+        <tr class="hod-req-row" data-status="{{ r.status }}" data-type="{{ r.request_type }}">
+          <td>
+            <div class="fw-semibold">{{ r.requester.name }}</div>
+            <span class="badge bg-primary-subtle text-primary">{{ r.requester.initials }}</span>
+            {% if r.requester.faculty_id %}
+            <span class="small text-muted ms-1">{{ r.requester.faculty_id }}</span>
+            {% endif %}
+          </td>
+          <td class="text-nowrap">
+            {% if r.request_type == 'mutual_exchange' %}
+            <span class="badge bg-info-subtle text-info-emphasis rounded-pill px-2 py-1">
+              <i class="bi bi-arrow-left-right me-1"></i>Mutual Exchange
+            </span>
+            {% elif r.request_type == 'substitution' %}
+            <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-1">
+              <i class="bi bi-person-plus-fill me-1"></i>Substitution
+            </span>
+            {% else %}
+            <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill px-2 py-1">
+              <i class="bi bi-clock-history me-1"></i>{{ r.leave_scope or 'Permission / Leave' }}
+            </span>
+            {% endif %}
+          </td>
+          <td class="small text-nowrap">
+            <div class="fw-semibold">{{ r.request_date }}</div>
+            <div class="text-muted">Day {{ r.day_order or '—' }} &middot; {{ r.hour_slot or '—' }}</div>
+          </td>
+          <td class="small">
+            {% if r.request_type == 'mutual_exchange' %}
+            <div>With <strong>{{ r.target_faculty.name if r.target_faculty else '—' }}</strong> ({{
+              r.target_faculty.initials if r.target_faculty else '' }})</div>
+            <div class="text-muted">Swap &harr; Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}</div>
+            {% if r.class_section %}<div class="text-muted">{{ r.class_section }}</div>{% endif %}
+            {% elif r.request_type == 'substitution' %}
+            <div>Sub: <strong>{{ r.target_faculty.name if r.target_faculty else 'Any Available' }}</strong></div>
+            <div class="text-muted">{{ r.class_section or '—' }}{{ (' · ' + r.subject_name) if r.subject_name else '' }}
+            </div>
+            {% else %}
+            <div class="text-muted">{{ r.leave_scope or 'Permission / Leave' }}</div>
+            {% endif %}
+          </td>
+          <td class="small">{{ r.reason }}</td>
+          <td class="text-center">
+            {% if r.status == 'pending' %}
+            <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3 py-1">Pending</span>
+            {% elif r.status == 'approved' %}
+            <span class="badge rounded-pill bg-success-subtle text-success px-3 py-1">Approved</span>
+            {% else %}
+            <span class="badge rounded-pill bg-danger-subtle text-danger px-3 py-1">Rejected</span>
+            {% endif %}
+            {% if r.hod_remarks %}
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">{{ r.hod_remarks }}</div>
+            {% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            {% if r.status != 'approved' %}
+            <form method="POST" action="{{ url_for('hod_approve_request', req_id=r.id) }}" class="d-inline">
+              <input type="text" name="hod_remarks" class="form-control form-control-sm d-inline-block me-1"
+                style="width: 115px;" placeholder="Remark (opt.)">
+              <button type="submit" class="btn btn-success btn-sm px-2 py-1">
+                <i class="bi bi-check-lg"></i> Approve
+              </button>
+            </form>
+            {% endif %}
+
+            {% if r.status != 'rejected' %}
+            <form method="POST" action="{{ url_for('hod_reject_request', req_id=r.id) }}" class="d-inline ms-1"
+              onsubmit="return confirm('Reject this request from {{ r.requester.name }}?');">
+              <button type="submit" class="btn btn-outline-danger btn-sm px-2 py-1">
+                <i class="bi bi-x-lg"></i> Reject
+              </button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        <tr id="hodReqEmptyRow" class="d-none">
+          <td colspan="7" class="text-center text-muted py-4">
+            <i class="bi bi-inbox fs-4 d-block mb-1 opacity-50"></i>
+            <span id="hodReqEmptyText">No pending faculty requests to review.</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
 <div class="row g-4">
   <!-- Latest Timetable Workload Snapshot -->
   <div class="col-lg-8">
@@ -327,6 +479,51 @@
   document.addEventListener("DOMContentLoaded", () => {
     const defaultBtn = document.querySelector('.fac-filter-btn[data-filter="pending"]');
     if (defaultBtn) filterFacultyApprovals("pending", defaultBtn);
+  });
+
+  function filterHodRequests(filterKey, clickedBtn) {
+    const rows = document.querySelectorAll("#hodRequestsTable .hod-req-row");
+    const emptyRow = document.getElementById("hodReqEmptyRow");
+    const emptyText = document.getElementById("hodReqEmptyText");
+
+    document.querySelectorAll(".req-filter-btn").forEach(btn => {
+      btn.classList.remove("btn-navy", "active");
+      btn.classList.add("btn-outline-secondary");
+    });
+    if (clickedBtn) {
+      clickedBtn.classList.remove("btn-outline-secondary");
+      clickedBtn.classList.add("btn-navy", "active");
+    }
+
+    const typeFilters = ["mutual_exchange", "substitution", "leave_permission"];
+    let visible = 0;
+
+    rows.forEach(tr => {
+      let match = false;
+      if (filterKey === "all") {
+        match = true;
+      } else if (typeFilters.includes(filterKey)) {
+        match = (tr.dataset.type === filterKey);
+      } else {
+        match = (tr.dataset.status === filterKey);
+      }
+      tr.classList.toggle("d-none", !match);
+      if (match) visible++;
+    });
+
+    if (emptyRow) {
+      emptyRow.classList.toggle("d-none", visible > 0);
+      if (emptyText) {
+        emptyText.textContent = filterKey === "all"
+          ? "No faculty exchange, substitution, or leave requests submitted yet."
+          : `No ${filterKey.replace("_", " ")} requests found.`;
+      }
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const defaultReqBtn = document.querySelector('.req-filter-btn[data-filter="pending"]');
+    if (defaultReqBtn) filterHodRequests("pending", defaultReqBtn);
   });
 </script>
 {% endblock %}

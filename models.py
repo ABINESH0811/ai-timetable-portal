@@ -202,3 +202,41 @@ class TimetableSlot(db.Model):
     allocation_id = db.Column(db.Integer, db.ForeignKey("course_allocations.id"), nullable=True)
 
     academic_class = db.relationship("AcademicClass")
+
+    from datetime import datetime
+
+
+class FacultyRequest(db.Model):
+    __tablename__ = "faculty_request"
+
+    id = db.Column(db.Integer, primary_key=True)
+    # 'mutual_exchange' | 'substitution' | 'leave_permission'
+    request_type = db.Column(db.String(30), nullable=False)
+
+    faculty_id = db.Column(db.Integer, db.ForeignKey("faculty.id"), nullable=False)
+    target_faculty_id = db.Column(db.Integer, db.ForeignKey("faculty.id"), nullable=True)
+
+    request_date = db.Column(db.String(20), nullable=False)          # YYYY-MM-DD
+    day_order = db.Column(db.String(10), nullable=True)              # A - F
+    hour_slot = db.Column(db.String(20), nullable=True)              # Hour 1 - 5 or All Day
+    class_section = db.Column(db.String(80), nullable=True)          # e.g. II B.Com CA - A
+    subject_name = db.Column(db.String(120), nullable=True)
+
+    # Extra fields for Mutual Exchange
+    swap_day_order = db.Column(db.String(10), nullable=True)         # Partner's Day Order
+    swap_hour_slot = db.Column(db.String(20), nullable=True)         # Partner's Hour Slot
+
+    # Extra field for Permission / Leave
+    # 'Single Hour Permission' | 'Half Day Leave' | 'Full Day Leave'
+    leave_scope = db.Column(db.String(40), nullable=True)
+
+    reason = db.Column(db.Text, nullable=False)
+    # 'pending' | 'approved' | 'rejected'
+    status = db.Column(db.String(20), nullable=False, default="pending")
+    hod_remarks = db.Column(db.String(255), nullable=True)
+
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+
+    requester = db.relationship("Faculty", foreign_keys=[faculty_id], lazy="joined")
+    target_faculty = db.relationship("Faculty", foreign_keys=[target_faculty_id], lazy="joined")

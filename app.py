@@ -11,8 +11,9 @@ from sqlalchemy import inspect, text
 from models import (
     db, AdminUser, DepartmentSetting, SyllabusVersion, Course,
     Faculty, FacultyExternalDuty, AcademicClass, FixedSlot,
-    CourseAllocation, TimetableRun, TimetableSlot
+    CourseAllocation, TimetableRun, TimetableSlot, FacultyRequest
 )
+from datetime import datetime, date
 from services.syllabus_parser import parse_syllabus_pdf
 from services.solver import generate_timetable
 from services.predictor import analyze_run_workload, forecast_staffing, forecast_multi_year_rollout
@@ -291,6 +292,18 @@ def dashboard():
     )
     pending_faculty_count = sum(1 for f in faculty_requests if f.approval_status == "pending")
 
+    faculty_action_requests = (
+        FacultyRequest.query.order_by(
+            db.case(
+                (FacultyRequest.status == "pending", 0),
+                (FacultyRequest.status == "approved", 1),
+                else_=2,
+            ),
+            FacultyRequest.created_at.desc(),
+        ).all()
+    )
+    pending_action_count = sum(1 for r in faculty_action_requests if r.status == "pending")
+
     return render_template(
         "dashboard.html",
         stats=stats,
@@ -301,6 +314,8 @@ def dashboard():
         hod_load=hod_load,
         faculty_requests=faculty_requests, 
         pending_faculty_count=pending_faculty_count,
+        faculty_action_requests=faculty_action_requests, 
+        pending_action_count=pending_action_count,
     )
 
 @app.route("/hod/faculty/<int:fid>/approve", methods=["POST"])
@@ -320,6 +335,58 @@ def hod_reject_faculty(fid):
     flash(f"Rejected faculty registration: {fac.name} ({fac.initials}).", "warning")
     return redirect(request.referrer or "/")
 
+DAY_ORDERS = ["A", "B", "C", "D", "E", "F"]
+HOURS = [1, 2, 3, 4, 5]
+
+
+def get_faculty_timetable_grid(fac):
+    """Build a 6x5 (Day A-F x Hour 1-5) schedule lookup for the logged-in faculty."""
+    grid = {d: {h: None for h in HOURS} for d in DAY_ORDERS}
+    assigned_hours = 0
+
+    # Safely look up your existing timetable model if named TimetableEntry / TimetableSlot / Schedule
+    tt_model = (
+        globals().get("TimetableEntry")
+        or globals().get("TimetableSlot")
+        or globals().get("Timetable")
+        or globals().get("Schedule")
+    )
+    if tt_model is None:
+        return grid, assigned_hours
+
+    try:
+        if hasattr(tt_model, "faculty_id"):
+            entries = tt_model.query.filter_by(faculty_id=fac.id).all()
+        elif hasattr(tt_model, "faculty_initials"):
+            entries = tt_model.query.filter_by(faculty_initials=fac.initials).all()
+        else:
+            entries = []
+
+        for e in entries:
+            d = str(getattr(e, "day_order", getattr(e, "day", "")) or "").strip().upper()
+            h_raw = getattr(e, "hour", getattr(e, "period", getattr(e, "hour_slot", None)))
+            try:
+                h = int(h_raw)
+            except (TypeError, ValueError):
+                continue
+
+            if d in grid and h in grid[d]:
+                sec = getattr(e, "section_name", None) or getattr(e, "class_name", None) or (
+                    getattr(getattr(e, "section", None), "name", "")
+                )
+                subj = getattr(e, "subject_name", None) or getattr(e, "course_title", None) or (
+                    getattr(getattr(e, "subject", None), "name", "")
+                )
+                room = getattr(e, "room", getattr(e, "lab_room", "")) or ""
+                grid[d][h] = {"section": sec, "subject": subj, "room": room}
+                assigned_hours += 1
+    except Exception:
+        pass
+
+    return grid, assigned_hours
+
+
+
 @app.route("/faculty/portal")
 def faculty_portal():
     if session.get("role") != "faculty" or not session.get("faculty_id"):
@@ -327,7 +394,141 @@ def faculty_portal():
         return redirect(url_for("login", role="faculty"))
 
     fac = Faculty.query.get_or_404(session["faculty_id"])
-    return render_template("faculty_portal.html", faculty=fac)
+    selected_day = (request.args.get("day") or "A").strip().upper()
+    if selected_day not in DAY_ORDERS:
+        selected_day = "A"
+
+    grid, assigned_hours = get_faculty_timetable_grid(fac)
+
+    other_faculty = (
+        Faculty.query.filter(Faculty.id != fac.id, Faculty.is_active == True)
+        .order_by(Faculty.name.asc())
+        .all()
+    )
+
+    my_requests = (
+        FacultyRequest.query.filter_by(faculty_id=fac.id)
+        .order_by(FacultyRequest.created_at.desc())
+        .all()
+    )
+
+    incoming_requests = (
+        FacultyRequest.query.filter_by(target_faculty_id=fac.id)
+        .order_by(FacultyRequest.created_at.desc())
+        .all()
+    )
+
+    pending_count = sum(1 for r in my_requests if r.status == "pending")
+    approved_count = sum(1 for r in my_requests if r.status == "approved")
+
+    return render_template(
+        "faculty_portal.html",
+        faculty=fac,
+        day_orders=DAY_ORDERS,
+        hours=HOURS,
+        selected_day=selected_day,
+        grid=grid,
+        assigned_hours=assigned_hours,
+        other_faculty=other_faculty,
+        my_requests=my_requests,
+        incoming_requests=incoming_requests,
+        pending_count=pending_count,
+        approved_count=approved_count,
+        today_iso=date.today().isoformat(),
+    )
+
+
+@app.route("/faculty/requests/submit", methods=["POST"])
+def faculty_submit_request():
+    if session.get("role") != "faculty" or not session.get("faculty_id"):
+        flash("Please sign in to submit requests.", "warning")
+        return redirect(url_for("login", role="faculty"))
+
+    fac = Faculty.query.get_or_404(session["faculty_id"])
+    req_type = (request.form.get("request_type") or "").strip()
+    req_date = (request.form.get("request_date") or "").strip()
+    day_order = (request.form.get("day_order") or "").strip().upper()
+    hour_slot = (request.form.get("hour_slot") or "").strip()
+    class_section = (request.form.get("class_section") or "").strip()
+    subject_name = (request.form.get("subject_name") or "").strip()
+    reason = (request.form.get("reason") or "").strip()
+
+    if req_type not in ("mutual_exchange", "substitution", "leave_permission"):
+        flash("Invalid request type.", "danger")
+        return redirect(url_for("faculty_portal"))
+
+    if not req_date or not reason:
+        flash("Please select a date and provide a reason.", "warning")
+        return redirect(url_for("faculty_portal"))
+
+    target_id_raw = (request.form.get("target_faculty_id") or "").strip()
+    target_faculty_id = int(target_id_raw) if target_id_raw.isdigit() else None
+
+    swap_day_order = (request.form.get("swap_day_order") or "").strip().upper() or None
+    swap_hour_slot = (request.form.get("swap_hour_slot") or "").strip() or None
+    leave_scope = (request.form.get("leave_scope") or "").strip() or None
+
+    if req_type == "mutual_exchange":
+        if not target_faculty_id or not day_order or not hour_slot or not swap_day_order or not swap_hour_slot:
+            flash("For Mutual Exchange, select the partner faculty and both hour slots.", "warning")
+            return redirect(url_for("faculty_portal"))
+    elif req_type == "substitution":
+        if not day_order or not hour_slot:
+            flash("For Substitution, select the Day Order and Hour Slot.", "warning")
+            return redirect(url_for("faculty_portal"))
+    elif req_type == "leave_permission":
+        leave_scope = leave_scope or "Single Hour Permission"
+        if leave_scope == "Single Hour Permission" and not hour_slot:
+            flash("Please choose which hour you need permission for.", "warning")
+            return redirect(url_for("faculty_portal"))
+        if leave_scope != "Single Hour Permission":
+            hour_slot = leave_scope
+
+    new_req = FacultyRequest(
+        request_type=req_type,
+        faculty_id=fac.id,
+        target_faculty_id=target_faculty_id,
+        request_date=req_date,
+        day_order=day_order or None,
+        hour_slot=hour_slot or None,
+        class_section=class_section or None,
+        subject_name=subject_name or None,
+        swap_day_order=swap_day_order,
+        swap_hour_slot=swap_hour_slot,
+        leave_scope=leave_scope,
+        reason=reason,
+        status="pending",
+    )
+    db.session.add(new_req)
+    db.session.commit()
+
+    labels = {
+        "mutual_exchange": "Mutual Hour Exchange",
+        "substitution": "Substitution",
+        "leave_permission": leave_scope or "Permission / Leave",
+    }
+    flash(f"{labels[req_type]} request submitted to the HOD for approval.", "success")
+    return redirect(url_for("faculty_portal"))
+
+
+@app.route("/faculty/requests/<int:req_id>/cancel", methods=["POST"])
+def faculty_cancel_request(req_id):
+    if session.get("role") != "faculty" or not session.get("faculty_id"):
+        return redirect(url_for("login", role="faculty"))
+
+    req = FacultyRequest.query.get_or_404(req_id)
+    if req.faculty_id != session["faculty_id"]:
+        flash("You can only cancel your own requests.", "danger")
+        return redirect(url_for("faculty_portal"))
+
+    if req.status != "pending":
+        flash("Only pending requests can be cancelled.", "warning")
+        return redirect(url_for("faculty_portal"))
+
+    db.session.delete(req)
+    db.session.commit()
+    flash("Request cancelled.", "info")
+    return redirect(url_for("faculty_portal"))
 
 
 # -------------------- SYLLABUS MANAGER & PDF PARSER --------------------
@@ -1832,6 +2033,35 @@ def ensure_faculty_columns():
         if col_name not in existing_cols:
             db.session.execute(text(f"ALTER TABLE faculty ADD COLUMN {col_name} {col_def}"))
     db.session.commit()
+
+@app.route("/hod/requests/<int:req_id>/approve", methods=["POST"])
+def hod_approve_request(req_id):
+    if session.get("role") != "hod" and not session.get("admin_username"):
+        flash("HOD authorization required.", "danger")
+        return redirect(url_for("login", role="hod"))
+
+    req = FacultyRequest.query.get_or_404(req_id)
+    req.status = "approved"
+    req.hod_remarks = (request.form.get("hod_remarks") or "").strip() or "Approved by HOD"
+    req.reviewed_at = datetime.utcnow()
+    db.session.commit()
+    flash(f"Approved {req.request_type.replace('_', ' ').title()} request from {req.requester.name}.", "success")
+    return redirect(request.referrer or url_for("dashboard"))
+
+
+@app.route("/hod/requests/<int:req_id>/reject", methods=["POST"])
+def hod_reject_request(req_id):
+    if session.get("role") != "hod" and not session.get("admin_username"):
+        flash("HOD authorization required.", "danger")
+        return redirect(url_for("login", role="hod"))
+
+    req = FacultyRequest.query.get_or_404(req_id)
+    req.status = "rejected"
+    req.hod_remarks = (request.form.get("hod_remarks") or "").strip() or "Rejected by HOD"
+    req.reviewed_at = datetime.utcnow()
+    db.session.commit()
+    flash(f"Rejected {req.request_type.replace('_', ' ').title()} request from {req.requester.name}.", "warning")
+    return redirect(request.referrer or url_for("dashboard"))
 
 
 with app.app_context():
