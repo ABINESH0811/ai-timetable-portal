@@ -260,7 +260,18 @@
 {% endblock %}
 
 {% block scripts %}
+{% set chart_payload = {
+'supply': [result.commerce.supply_hours, result.computer.supply_hours],
+'demand': [result.commerce.demand_hours, result.computer.demand_hours],
+'rolloutLabels': rollout | map(attribute='academic_year') | list,
+'commHires': rollout | map(attribute='commerce_hires') | list,
+'compHires': rollout | map(attribute='computer_hires') | list
+} %}
+<script id="predictorChartData" type="application/json">{{ chart_payload | tojson }}</script>
+
 <script>
+    const chartData = JSON.parse(document.getElementById('predictorChartData').textContent);
+
     // Chart 1: Stream Demand vs Supply
     new Chart(document.getElementById('streamChart'), {
         type: 'bar',
@@ -269,44 +280,40 @@
             datasets: [
                 {
                     label: 'Current Faculty Capacity (Hrs)',
-                    data: [{{ result.commerce.supply_hours }}, {{ result.computer.supply_hours }}],
-        backgroundColor: '#93c5fd',
-        borderRadius: 8
-    },
-        {
-            label: 'Projected Demand (Hrs)',
-            data: [{{ result.commerce.demand_hours }}, {{ result.computer.demand_hours }}],
-        backgroundColor: '#1e3a8a',
-        borderRadius: 8
-        }
-      ]
-    },
+                    data: chartData.supply,
+                    backgroundColor: '#93c5fd',
+                    borderRadius: 8
+                },
+                {
+                    label: 'Projected Demand (Hrs)',
+                    data: chartData.demand,
+                    backgroundColor: '#1e3a8a',
+                    borderRadius: 8
+                }
+            ]
+        },
         options: {
-        responsive: true,
-        plugins: { legend: { position: 'bottom' } },
-        scales: { y: { beginAtZero: true } }
-    }
-  });
+            responsive: true,
+            plugins: { legend: { position: 'bottom' } },
+            scales: { y: { beginAtZero: true } }
+        }
+    });
 
     // Chart 2: 4-Year Rollout Additional Hires
-    const rolloutLabels = [{% for y in rollout %}'{{ y.academic_year }}'{% if not loop.last %}, {% endif %} {% endfor %}];
-    const commHires = [{% for y in rollout %}{ { y.commerce_hires } } {% if not loop.last %}, {% endif %} {% endfor %}];
-    const compHires = [{% for y in rollout %}{ { y.computer_hires } } {% if not loop.last %}, {% endif %} {% endfor %}];
-
     new Chart(document.getElementById('rolloutChart'), {
         type: 'bar',
         data: {
-            labels: rolloutLabels,
+            labels: chartData.rolloutLabels,
             datasets: [
                 {
                     label: 'Commerce Hires Needed',
-                    data: commHires,
+                    data: chartData.commHires,
                     backgroundColor: '#3b82f6',
                     borderRadius: 6
                 },
                 {
                     label: 'Computer Hires Needed',
-                    data: compHires,
+                    data: chartData.compHires,
                     backgroundColor: '#10b981',
                     borderRadius: 6
                 }
