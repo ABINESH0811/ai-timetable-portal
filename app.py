@@ -1611,6 +1611,7 @@ def settings():
 
     return render_template("settings.html", settings=s)
 
+@app.route("/faculty/register", methods=["GET", "POST"])
 def faculty_register():
     if request.method == "POST":
         full_name = (request.form.get("full_name") or "").strip()
