@@ -655,6 +655,121 @@ def classes_setup():
             )
             return redirect(url_for("classes_setup", class_id=redirect_cid))
 
+        elif action == "apply_full_timetable_import":
+            import json
+
+            raw_json = request.form.get("full_slots_json", "[]")
+            run_name = (request.form.get("run_name") or "").strip() or "Imported Department Timetable"
+            sync_fixed = ("sync_fixed_slots" in request.form)
+
+            try:
+                rows = json.loads(raw_json)
+            except Exception:
+                flash("Could not read submitted timetable rows. Please try again.", "danger")
+                return redirect(url_for("classes_setup"))
+
+            if not rows:
+                flash("No slots were selected to import.", "warning")
+                return redirect(url_for("classes_setup"))
+
+            all_classes_list = AcademicClass.query.all()
+            fac_by_ini = {f.initials.strip().upper(): f.id for f in Faculty.query.all()}
+
+            sample_cls = all_classes_list[0] if all_classes_list else None
+            academic_year = sample_cls.academic_year if sample_cls else "2026-27"
+            semester_type = sample_cls.semester_type if sample_cls else "EVEN"
+
+            run = TimetableRun(
+                academic_year=academic_year,
+                semester_type=semester_type,
+                name=run_name,
+                solver_status="IMPORTED",
+                is_published=False,
+            )
+            db.session.add(run)
+            db.session.flush()
+
+            inserted_slots = 0
+            matched_classes = set()
+            unmatched_cohorts = set()
+
+            for r in rows:
+                lbl = (r.get("subject_label") or "").strip()
+                if not lbl:
+                    continue
+                d = int(r["day_order"])
+                h = int(r["hour_slot"])
+                row_ptype = (r.get("program_type") or "UG").strip().upper()
+                row_yr = int(r["year_of_study"])
+                row_sec = (r.get("section") or "").strip().upper()
+                stype = (r.get("slot_type") or "theory").strip().lower()
+                lead_ini = (r.get("lead_initials") or "").strip().upper()
+                assist_ini = (r.get("assist_initials") or "").strip().upper()
+
+                if assist_ini and assist_ini == lead_ini:
+                    assist_ini = ""
+
+                targets = [
+                    c for c in all_classes_list
+                    if c.program_type.upper() == row_ptype
+                    and c.year_of_study == row_yr
+                    and (not row_sec or c.section.upper() == row_sec)
+                ]
+                if not targets:
+                    unmatched_cohorts.add(r.get("cohort_label") or f"{row_ptype} Y{row_yr} {row_sec}")
+                    continue
+
+                is_lab = (stype == "lab")
+                is_fixed = stype in {"external", "elective", "lab"}
+                staff_parts = [p for p in (lead_ini, assist_ini) if p]
+                fac_str = "" if stype == "external" else "+".join(staff_parts)
+
+                for target in targets:
+                    db.session.add(TimetableSlot(
+                        run_id=run.id,
+                        class_id=target.id,
+                        day_order=d,
+                        hour_slot=h,
+                        subject_label=lbl,
+                        faculty_initials=fac_str,
+                        is_fixed=is_fixed,
+                        is_lab=is_lab,
+                        allocation_id=None,
+                    ))
+                    inserted_slots += 1
+                    matched_classes.add(target.id)
+
+                    if sync_fixed and is_fixed:
+                        fac_id = fac_by_ini.get(lead_ini) if lead_ini and stype != "external" else None
+                        stream_val = "Lab" if is_lab else ("Commerce" if fac_id else "External")
+                        existing_fs = FixedSlot.query.filter_by(
+                            class_id=target.id, day_order=d, hour_slot=h
+                        ).first()
+                        if existing_fs:
+                            existing_fs.subject_label = lbl
+                            existing_fs.faculty_id = fac_id
+                            existing_fs.assist_faculty_initials = assist_ini if is_lab else None
+                            existing_fs.stream = stream_val
+                        else:
+                            db.session.add(FixedSlot(
+                                class_id=target.id,
+                                day_order=d,
+                                hour_slot=h,
+                                subject_label=lbl,
+                                faculty_id=fac_id,
+                                assist_faculty_initials=assist_ini if is_lab else None,
+                                stream=stream_val,
+                            ))
+
+            db.session.commit()
+            warn = f" (Skipped unmatched classes: {', '.join(sorted(unmatched_cohorts))})" if unmatched_cohorts else ""
+            flash(
+                f"Imported '{run.name}' with {inserted_slots} slot(s) across {len(matched_classes)} class(es). "
+                f"You can now edit or swap periods manually here.{warn}",
+                "success",
+            )
+            return redirect(url_for("timetable"))
+
         elif action == "add_allocation":
             cid = int(request.form.get("class_id"))
             subject_label = request.form.get("subject_label", "").strip()
@@ -1495,6 +1610,136 @@ def settings():
         return redirect(url_for("settings"))
 
     return render_template("settings.html", settings=s)
+
+@app.route("/faculty/register", methods=["GET", "POST"])
+def faculty_register():
+    if request.method == "POST":
+        full_name = (request.form.get("full_name") or "").strip()
+        initials = (request.form.get("initials") or "").strip().upper()
+        designation = (request.form.get("designation") or "Assistant Professor").strip()
+        email = (request.form.get("email") or "").strip().lower()
+        password = (request.form.get("password") or "").strip()
+        confirm_password = (request.form.get("confirm_password") or "").strip()
+
+        if not full_name or not initials or not email:
+            flash("Please fill in all required faculty details.", "warning")
+            return redirect(url_for("faculty_register"))
+
+        if len(password) < 6:
+            flash("Password must be at least 6 characters long.", "warning")
+            return redirect(url_for("faculty_register"))
+
+        if password != confirm_password:
+            flash("Passwords do not match.", "warning")
+            return redirect(url_for("faculty_register"))
+
+        existing = Faculty.query.filter(db.func.upper(Faculty.initials) == initials).first()
+        s = DepartmentSetting.query.first()
+        default_cap = (
+            s.assoc_prof_max_hours if s and designation == "Associate Professor"
+            else (s.asst_prof_max_hours if s else 18)
+        )
+
+        if existing:
+            # Link login credentials to an already-configured department faculty record
+            if hasattr(existing, "password_hash") and existing.password_hash:
+                flash(f"Faculty '{initials}' is already registered. Please sign in.", "warning")
+                return redirect(url_for("login", role="faculty"))
+            if hasattr(existing, "email"):
+                existing.email = email
+            if hasattr(existing, "password_hash"):
+                existing.password_hash = generate_password_hash(password)
+            db.session.commit()
+            flash(f"Account activated for {existing.name} ({initials}). You can now sign in.", "success")
+            return redirect(url_for("login", role="faculty"))
+
+        new_fac = Faculty(
+            name=full_name,
+            initials=initials,
+            designation=designation,
+            max_hours=default_cap,
+        )
+        if hasattr(new_fac, "email"):
+            new_fac.email = email
+        if hasattr(new_fac, "password_hash"):
+            new_fac.password_hash = generate_password_hash(password)
+
+        db.session.add(new_fac)
+        db.session.commit()
+        flash(f"Registration successful for {full_name} ({initials}). Please sign in.", "success")
+        return redirect(url_for("login", role="faculty"))
+
+    return render_template("faculty_register.html")
+
+@app.route("/faculty/register", methods=["GET", "POST"])
+def faculty_register():
+    if request.method == "POST":
+        full_name = (request.form.get("full_name") or "").strip()
+        faculty_id = (request.form.get("faculty_id") or "").strip().upper()
+        initials = (request.form.get("initials") or "").strip().upper()
+        designation = (request.form.get("designation") or "Assistant Professor").strip()
+        email = (request.form.get("email") or "").strip().lower()
+        password = (request.form.get("password") or "").strip()
+        confirm_password = (request.form.get("confirm_password") or "").strip()
+
+        if not full_name or not faculty_id or not initials or not email:
+            flash("Please fill in all required faculty details.", "warning")
+            return redirect(url_for("faculty_register"))
+
+        if len(password) < 6:
+            flash("Password must be at least 6 characters long.", "warning")
+            return redirect(url_for("faculty_register"))
+
+        if password != confirm_password:
+            flash("Passwords do not match.", "warning")
+            return redirect(url_for("faculty_register"))
+
+        if hasattr(Faculty, "faculty_id"):
+            dup_id = Faculty.query.filter(db.func.upper(Faculty.faculty_id) == faculty_id).first()
+            if dup_id and dup_id.initials.upper() != initials:
+                flash(f"Faculty ID '{faculty_id}' is already registered.", "warning")
+                return redirect(url_for("faculty_register"))
+
+        existing = Faculty.query.filter(db.func.upper(Faculty.initials) == initials).first()
+        s = DepartmentSetting.query.first()
+        default_cap = (
+            s.assoc_prof_max_hours if s and designation == "Associate Professor"
+            else (s.asst_prof_max_hours if s else 18)
+        )
+
+        if existing:
+            if hasattr(existing, "password_hash") and existing.password_hash:
+                flash(f"Faculty '{initials}' is already registered. Please sign in.", "warning")
+                return redirect(url_for("login", role="faculty"))
+            if hasattr(existing, "faculty_id"):
+                existing.faculty_id = faculty_id
+            if hasattr(existing, "email"):
+                existing.email = email
+            if hasattr(existing, "password_hash"):
+                existing.password_hash = generate_password_hash(password)
+            db.session.commit()
+            flash(f"Account activated for {existing.name} ({initials}). You can now sign in.", "success")
+            return redirect(url_for("login", role="faculty"))
+
+        new_fac = Faculty(
+            name=full_name,
+            initials=initials,
+            designation=designation,
+            max_hours=default_cap,
+        )
+        if hasattr(new_fac, "faculty_id"):
+            new_fac.faculty_id = faculty_id
+        if hasattr(new_fac, "email"):
+            new_fac.email = email
+        if hasattr(new_fac, "password_hash"):
+            new_fac.password_hash = generate_password_hash(password)
+
+        db.session.add(new_fac)
+        db.session.commit()
+        flash(f"Registration successful for {full_name} ({initials}). Please sign in.", "success")
+        return redirect(url_for("login", role="faculty"))
+
+    return render_template("faculty_register.html")
 
 
 if __name__ == "__main__":
