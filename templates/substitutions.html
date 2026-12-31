@@ -349,8 +349,8 @@
                     </td>
                     <td class="text-end text-nowrap">
                         <form method="POST" action="{{ url_for('hod_reject_request', req_id=r.id) }}"
-                            onsubmit="return confirm('Revoke this approved {{ r.request_type|replace('_', ' ') }} and remove it from both faculty timetables?');"
-                            and remove it from both faculty timetables?');">
+                            data-req-type="{{ r.request_type|replace('_', ' ') }}"
+                            onsubmit="return confirm('Revoke this approved ' + this.dataset.reqType + ' and remove it from both faculty timetables?');">
                             <input type="hidden" name="hod_remarks" value="Revoked from Substitutions Ledger">
                             <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2">
                                 <i class="bi bi-arrow-counterclockwise me-1"></i>Revoke
