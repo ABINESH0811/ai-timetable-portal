@@ -181,14 +181,20 @@
 <div class="card-soft p-4 mb-4">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
-      <h5 class="fw-bold mb-0" style="color: var(--navy);">
-        <i class="bi bi-clipboard2-check-fill text-primary me-2"></i>Faculty Exchange, Substitution &amp; Leave Requests
-        {% if pending_action_count %}
-        <span class="badge rounded-pill bg-warning text-dark ms-1">{{ pending_action_count }} Pending</span>
-        {% else %}
-        <span class="badge rounded-pill bg-success-subtle text-success ms-1">All Reviewed</span>
-        {% endif %}
-      </h5>
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <h5 class="fw-bold mb-0" style="color: var(--navy);">
+          <i class="bi bi-clipboard2-check-fill text-primary me-2"></i>Faculty Exchange, Substitution &amp; Leave
+          Requests
+          {% if pending_action_count %}
+          <span class="badge rounded-pill bg-warning text-dark ms-1">{{ pending_action_count }} Pending</span>
+          {% else %}
+          <span class="badge rounded-pill bg-success-subtle text-success ms-1">All Reviewed</span>
+          {% endif %}
+        </h5>
+        <a href="{{ url_for('substitutions') }}" class="btn btn-outline-primary btn-sm rounded-pill py-0 px-2">
+          <i class="bi bi-arrow-left-right me-1"></i>View Synced Ledger
+        </a>
+      </div>
       <div class="small text-muted">
         Approve or reject mutual hour exchanges, substitutions, single-hour permissions, and leave requests.
       </div>
@@ -237,7 +243,7 @@
           <th>Swap / Substitute / Class</th>
           <th>Reason</th>
           <th class="text-center">Status</th>
-          <th class="text-end" style="min-width: 240px;">HOD Decision</th>
+          <th class="text-end" style="min-width: 280px;">HOD Decision</th>
         </tr>
       </thead>
       <tbody>
@@ -271,12 +277,14 @@
           </td>
           <td class="small">
             {% if r.request_type == 'mutual_exchange' %}
-            <div>With <strong>{{ r.target_faculty.name if r.target_faculty else '—' }}</strong> ({{
-              r.target_faculty.initials if r.target_faculty else '' }})</div>
+            <div>With <strong>{{ r.target_faculty.name if r.target_faculty else '—' }}</strong>
+              {% if r.target_faculty %}({{ r.target_faculty.initials }}){% endif %}
+            </div>
             <div class="text-muted">Swap &harr; Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}</div>
             {% if r.class_section %}<div class="text-muted">{{ r.class_section }}</div>{% endif %}
             {% elif r.request_type == 'substitution' %}
-            <div>Sub: <strong>{{ r.target_faculty.name if r.target_faculty else 'Any Available' }}</strong></div>
+            <div>Sub: <strong>{{ r.target_faculty.name if r.target_faculty else 'Any Available (Assign Below)'
+                }}</strong></div>
             <div class="text-muted">{{ r.class_section or '—' }}{{ (' · ' + r.subject_name) if r.subject_name else '' }}
             </div>
             {% else %}
@@ -296,25 +304,40 @@
             <div class="text-muted mt-1" style="font-size: 0.72rem;">{{ r.hod_remarks }}</div>
             {% endif %}
           </td>
-          <td class="text-end text-nowrap">
-            {% if r.status != 'approved' %}
-            <form method="POST" action="{{ url_for('hod_approve_request', req_id=r.id) }}" class="d-inline">
-              <input type="text" name="hod_remarks" class="form-control form-control-sm d-inline-block me-1"
-                style="width: 115px;" placeholder="Remark (opt.)">
-              <button type="submit" class="btn btn-success btn-sm px-2 py-1">
-                <i class="bi bi-check-lg"></i> Approve
-              </button>
-            </form>
-            {% endif %}
+          <td class="text-end">
+            <div class="d-inline-flex align-items-center justify-content-end gap-1 flex-wrap">
+              {% if r.status != 'approved' %}
+              <form method="POST" action="{{ url_for('hod_approve_request', req_id=r.id) }}"
+                class="d-inline-flex align-items-center gap-1 flex-wrap justify-content-end">
+                {% if r.request_type == 'substitution' and not r.target_faculty_id and all_active_faculty is defined and
+                all_active_faculty %}
+                <select name="assigned_target_faculty_id" class="form-select form-select-sm" style="width: 145px;"
+                  required>
+                  <option value="">Assign Sub...</option>
+                  {% for f in all_active_faculty %}
+                  {% if f.id != r.faculty_id %}
+                  <option value="{{ f.id }}">{{ f.initials }} - {{ f.name }}</option>
+                  {% endif %}
+                  {% endfor %}
+                </select>
+                {% endif %}
+                <input type="text" name="hod_remarks" class="form-control form-control-sm" style="width: 110px;"
+                  placeholder="Remark (opt.)">
+                <button type="submit" class="btn btn-success btn-sm px-2 py-1 text-nowrap">
+                  <i class="bi bi-check-lg"></i> Approve
+                </button>
+              </form>
+              {% endif %}
 
-            {% if r.status != 'rejected' %}
-            <form method="POST" action="{{ url_for('hod_reject_request', req_id=r.id) }}" class="d-inline ms-1"
-              onsubmit="return confirm('Reject this request from {{ r.requester.name }}?');">
-              <button type="submit" class="btn btn-outline-danger btn-sm px-2 py-1">
-                <i class="bi bi-x-lg"></i> Reject
-              </button>
-            </form>
-            {% endif %}
+              {% if r.status != 'rejected' %}
+              <form method="POST" action="{{ url_for('hod_reject_request', req_id=r.id) }}" class="d-inline"
+                onsubmit="return confirm('Reject this request from {{ r.requester.name }}?');">
+                <button type="submit" class="btn btn-outline-danger btn-sm px-2 py-1 text-nowrap">
+                  <i class="bi bi-x-lg"></i> Reject
+                </button>
+              </form>
+              {% endif %}
+            </div>
           </td>
         </tr>
         {% endfor %}
@@ -476,11 +499,6 @@
     }
   }
 
-  document.addEventListener("DOMContentLoaded", () => {
-    const defaultBtn = document.querySelector('.fac-filter-btn[data-filter="pending"]');
-    if (defaultBtn) filterFacultyApprovals("pending", defaultBtn);
-  });
-
   function filterHodRequests(filterKey, clickedBtn) {
     const rows = document.querySelectorAll("#hodRequestsTable .hod-req-row");
     const emptyRow = document.getElementById("hodReqEmptyRow");
@@ -522,6 +540,9 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    const defaultBtn = document.querySelector('.fac-filter-btn[data-filter="pending"]');
+    if (defaultBtn) filterFacultyApprovals("pending", defaultBtn);
+
     const defaultReqBtn = document.querySelector('.req-filter-btn[data-filter="pending"]');
     if (defaultReqBtn) filterHodRequests("pending", defaultReqBtn);
   });

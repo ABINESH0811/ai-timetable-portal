@@ -316,6 +316,7 @@ def dashboard():
         pending_faculty_count=pending_faculty_count,
         faculty_action_requests=faculty_action_requests, 
         pending_action_count=pending_action_count,
+        all_active_faculty = Faculty.query.filter_by(is_active=True).order_by(Faculty.name.asc()).all(),
     )
 
 @app.route("/hod/faculty/<int:fid>/approve", methods=["POST"])
@@ -421,6 +422,8 @@ def faculty_portal():
     pending_count = sum(1 for r in my_requests if r.status == "pending")
     approved_count = sum(1 for r in my_requests if r.status == "approved")
 
+    overrides = build_faculty_schedule_overrides(fac)
+
     return render_template(
         "faculty_portal.html",
         faculty=fac,
@@ -435,6 +438,7 @@ def faculty_portal():
         pending_count=pending_count,
         approved_count=approved_count,
         today_iso=date.today().isoformat(),
+        overrides=overrides,
     )
 
 
@@ -1742,6 +1746,15 @@ def substitutions():
                 "ai_reason": ai_reason,
             })
 
+    portal_substitutions = (
+        FacultyRequest.query.filter(
+            FacultyRequest.status == "approved",
+            FacultyRequest.request_type.in_(["mutual_exchange", "substitution"]),
+        )
+        .order_by(FacultyRequest.request_date.desc(), FacultyRequest.reviewed_at.desc())
+        .all()
+    )
+
     return render_template(
         "substitutions.html",
         latest_run=latest_run,
@@ -2061,6 +2074,139 @@ def hod_reject_request(req_id):
     req.reviewed_at = datetime.utcnow()
     db.session.commit()
     flash(f"Rejected {req.request_type.replace('_', ' ').title()} request from {req.requester.name}.", "warning")
+    return redirect(request.referrer or url_for("dashboard"))
+
+def parse_hour_int(slot_val):
+    """Convert 'Hour 3', '3', or 3 into integer 1..5."""
+    if slot_val is None:
+        return None
+    digits = "".join(ch for ch in str(slot_val) if ch.isdigit())
+    if not digits:
+        return None
+    val = int(digits)
+    return val if val in HOURS else None
+
+
+def build_faculty_schedule_overrides(fac):
+    """Return approved exchange, substitution, and permission badges per (Day Order, Hour)."""
+    overrides = {d: {h: [] for h in HOURS} for d in DAY_ORDERS}
+
+    approved_reqs = (
+        FacultyRequest.query.filter(
+            FacultyRequest.status == "approved",
+            db.or_(
+                FacultyRequest.faculty_id == fac.id,
+                FacultyRequest.target_faculty_id == fac.id,
+            ),
+        )
+        .order_by(FacultyRequest.request_date.desc(), FacultyRequest.id.desc())
+        .all()
+    )
+
+    for r in approved_reqs:
+        d1 = (r.day_order or "").strip().upper()
+        h1 = parse_hour_int(r.hour_slot)
+        d2 = (r.swap_day_order or "").strip().upper()
+        h2 = parse_hour_int(r.swap_hour_slot)
+
+        req_tag = r.requester.initials if r.requester else "Faculty"
+        tgt_tag = r.target_faculty.initials if r.target_faculty else "HOD Assigned"
+        cls_txt = f" · {r.class_section}" if r.class_section else ""
+
+        if r.request_type == "mutual_exchange":
+            if r.faculty_id == fac.id:
+                if d1 in overrides and h1 in overrides[d1]:
+                    overrides[d1][h1].append({
+                        "kind": "exchange_out",
+                        "badge": f"Swapped Out → {tgt_tag}",
+                        "detail": f"Taken by {tgt_tag} ({r.request_date})",
+                        "card_cls": "bg-warning-subtle border-warning",
+                        "badge_cls": "bg-warning text-dark",
+                    })
+                if d2 in overrides and h2 in overrides[d2]:
+                    overrides[d2][h2].append({
+                        "kind": "exchange_in",
+                        "badge": f"Swapped In ← {tgt_tag}",
+                        "detail": f"Swapped with {tgt_tag}{cls_txt} ({r.request_date})",
+                        "card_cls": "bg-info-subtle border-info",
+                        "badge_cls": "bg-info text-dark",
+                    })
+            elif r.target_faculty_id == fac.id:
+                if d2 in overrides and h2 in overrides[d2]:
+                    overrides[d2][h2].append({
+                        "kind": "exchange_out",
+                        "badge": f"Swapped Out → {req_tag}",
+                        "detail": f"Taken by {req_tag} ({r.request_date})",
+                        "card_cls": "bg-warning-subtle border-warning",
+                        "badge_cls": "bg-warning text-dark",
+                    })
+                if d1 in overrides and h1 in overrides[d1]:
+                    overrides[d1][h1].append({
+                        "kind": "exchange_in",
+                        "badge": f"Swapped In ← {req_tag}",
+                        "detail": f"Swapped with {req_tag}{cls_txt} ({r.request_date})",
+                        "card_cls": "bg-info-subtle border-info",
+                        "badge_cls": "bg-info text-dark",
+                    })
+
+        elif r.request_type == "substitution":
+            if d1 in overrides and h1 in overrides[d1]:
+                if r.faculty_id == fac.id:
+                    overrides[d1][h1].append({
+                        "kind": "sub_out",
+                        "badge": f"Covered by {tgt_tag}",
+                        "detail": f"Substitute: {tgt_tag} ({r.request_date})",
+                        "card_cls": "bg-secondary-subtle border-secondary",
+                        "badge_cls": "bg-secondary text-white",
+                    })
+                elif r.target_faculty_id == fac.id:
+                    overrides[d1][h1].append({
+                        "kind": "sub_in",
+                        "badge": f"Sub Duty for {req_tag}",
+                        "detail": f"Cover {req_tag}{cls_txt} ({r.request_date})",
+                        "card_cls": "bg-success-subtle border-success",
+                        "badge_cls": "bg-success text-white",
+                    })
+
+        elif r.request_type == "leave_permission" and r.faculty_id == fac.id:
+            if d1 in overrides:
+                if r.leave_scope == "Single Hour Permission" and h1 in overrides[d1]:
+                    overrides[d1][h1].append({
+                        "kind": "leave",
+                        "badge": "Permission Approved",
+                        "detail": f"Single-Hour Permission ({r.request_date})",
+                        "card_cls": "bg-danger-subtle border-danger",
+                        "badge_cls": "bg-danger text-white",
+                    })
+                elif r.leave_scope != "Single Hour Permission":
+                    for h in HOURS:
+                        overrides[d1][h].append({
+                            "kind": "leave",
+                            "badge": r.leave_scope or "Leave Approved",
+                            "detail": f"{r.leave_scope} ({r.request_date})",
+                            "card_cls": "bg-danger-subtle border-danger",
+                            "badge_cls": "bg-danger text-white",
+                        })
+
+    return overrides
+
+@app.route("/hod/requests/<int:req_id>/approve", methods=["POST"])
+def hod_approve_request(req_id):
+    if session.get("role") != "hod" and not session.get("admin_username"):
+        flash("HOD authorization required.", "danger")
+        return redirect(url_for("login", role="hod"))
+
+    req = FacultyRequest.query.get_or_404(req_id)
+
+    assigned_raw = (request.form.get("assigned_target_faculty_id") or "").strip()
+    if req.request_type == "substitution" and assigned_raw.isdigit():
+        req.target_faculty_id = int(assigned_raw)
+
+    req.status = "approved"
+    req.hod_remarks = (request.form.get("hod_remarks") or "").strip() or "Approved by HOD"
+    req.reviewed_at = datetime.utcnow()
+    db.session.commit()
+    flash(f"Approved {req.request_type.replace('_', ' ').title()} request from {req.requester.name}. Synced to ledger & timetables.", "success")
     return redirect(request.referrer or url_for("dashboard"))
 
 

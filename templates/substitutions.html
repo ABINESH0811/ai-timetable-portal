@@ -272,6 +272,105 @@
     </div>
 </div>
 
+<!-- Approved Faculty Portal Exchanges & Substitutions Ledger -->
+<div class="card-soft p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h5 class="fw-bold mb-0" style="color: var(--navy);">
+                <i class="bi bi-arrow-left-right text-primary me-2"></i>Approved Faculty Exchanges &amp; Substitutions
+                Ledger
+                <span class="badge rounded-pill bg-success-subtle text-success ms-1">{{ portal_substitutions|length }}
+                    Active</span>
+            </h5>
+            <div class="small text-muted">
+                Automatically synced when the HOD approves a Mutual Hour Exchange or Substitution request.
+            </div>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Original Faculty &amp; Slot</th>
+                    <th>Partner / Substitute &amp; Swapped Slot</th>
+                    <th>Class &amp; Subject</th>
+                    <th>Reason / HOD Remarks</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in portal_substitutions %}
+                <tr>
+                    <td class="fw-semibold text-nowrap">{{ r.request_date }}</td>
+                    <td class="text-nowrap">
+                        {% if r.request_type == 'mutual_exchange' %}
+                        <span class="badge bg-info-subtle text-info-emphasis rounded-pill px-2 py-1">
+                            <i class="bi bi-arrow-left-right me-1"></i>Mutual Exchange
+                        </span>
+                        {% else %}
+                        <span class="badge bg-success-subtle text-success rounded-pill px-2 py-1">
+                            <i class="bi bi-person-plus-fill me-1"></i>Substitution
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td class="small">
+                        <div class="fw-semibold">{{ r.requester.name }} <span
+                                class="badge bg-primary-subtle text-primary">{{ r.requester.initials }}</span></div>
+                        <div class="text-muted">Day {{ r.day_order or '—' }} &middot; {{ r.hour_slot or '—' }}</div>
+                    </td>
+                    <td class="small">
+                        {% if r.target_faculty %}
+                        <div class="fw-semibold">{{ r.target_faculty.name }} <span
+                                class="badge bg-secondary-subtle text-secondary-emphasis">{{ r.target_faculty.initials
+                                }}</span></div>
+                        {% else %}
+                        <div class="text-muted fst-italic">Unassigned</div>
+                        {% endif %}
+                        {% if r.request_type == 'mutual_exchange' %}
+                        <div class="text-muted">Swap &harr; Day {{ r.swap_day_order or '—' }} &middot; {{
+                            r.swap_hour_slot or '—' }}</div>
+                        {% else %}
+                        <div class="text-muted">Covers Day {{ r.day_order or '—' }} &middot; {{ r.hour_slot or '—' }}
+                        </div>
+                        {% endif %}
+                    </td>
+                    <td class="small">
+                        <div class="fw-semibold">{{ r.class_section or '—' }}</div>
+                        <div class="text-muted">{{ r.subject_name or '' }}</div>
+                    </td>
+                    <td class="small">
+                        <div>{{ r.reason }}</div>
+                        {% if r.hod_remarks %}
+                        <div class="text-muted" style="font-size: 0.76rem;">HOD: {{ r.hod_remarks }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <form method="POST" action="{{ url_for('hod_reject_request', req_id=r.id) }}"
+                            onsubmit="return confirm('Revoke this approved {{ r.request_type.replace(\" _\", \" \") }}
+                            and remove it from both faculty timetables?');">
+                            <input type="hidden" name="hod_remarks" value="Revoked from Substitutions Ledger">
+                            <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2">
+                                <i class="bi bi-arrow-counterclockwise me-1"></i>Revoke
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-4">
+                        No approved faculty exchanges or substitutions yet. Approved requests from the HOD Dashboard
+                        appear here automatically.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
 <script>
     function aiAutoAssignSubs() {
         const selects = document.querySelectorAll("#leavePlanTable .sub-select");

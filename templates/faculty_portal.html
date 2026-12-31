@@ -60,7 +60,8 @@
                 <i class="bi bi-calendar2-week text-primary me-2"></i>My Timetable (Day Order {{ selected_day }}
                 Highlighted)
             </h5>
-            <div class="small text-muted">Select a Day Order to inspect today&rsquo;s 5-hour schedule.</div>
+            <div class="small text-muted">Select a Day Order to inspect today&rsquo;s 5-hour schedule and approved
+                changes.</div>
         </div>
 
         <div class="btn-group btn-group-sm" role="group" aria-label="Select Day Order">
@@ -73,26 +74,49 @@
         </div>
     </div>
 
+    <!-- Approved Schedule Override Legend -->
+    <div class="d-flex flex-wrap gap-2 mb-3 small">
+        <span class="badge bg-info text-dark rounded-pill px-2">Swapped In</span>
+        <span class="badge bg-warning text-dark rounded-pill px-2">Swapped Out</span>
+        <span class="badge bg-success text-white rounded-pill px-2">Substitution Duty</span>
+        <span class="badge bg-secondary text-white rounded-pill px-2">Covered by Substitute</span>
+        <span class="badge bg-danger text-white rounded-pill px-2">Approved Permission / Leave</span>
+    </div>
+
     <!-- Selected Day 5-Hour Cards -->
     <div class="row g-2 mb-4">
         {% for h in hours %}
         {% set slot = grid[selected_day][h] %}
+        {% set ov_list = overrides[selected_day][h] if overrides is defined and overrides else [] %}
+        {% set top_ov = ov_list[0] if ov_list else None %}
         <div class="col-md">
             <div
-                class="p-3 rounded-3 border h-100 {% if slot %}bg-primary-subtle border-primary-subtle{% else %}bg-light{% endif %}">
+                class="p-3 rounded-3 border h-100 {% if top_ov %}{{ top_ov.card_cls }}{% elif slot %}bg-primary-subtle border-primary-subtle{% else %}bg-light{% endif %}">
                 <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="badge {% if slot %}bg-primary{% else %}bg-secondary{% endif %} rounded-pill">Hour {{ h
-                        }}</span>
+                    <span
+                        class="badge {% if top_ov %}{{ top_ov.badge_cls }}{% elif slot %}bg-primary{% else %}bg-secondary{% endif %} rounded-pill">Hour
+                        {{ h }}</span>
                     {% if slot and slot.room %}
                     <span class="small text-muted">{{ slot.room }}</span>
                     {% endif %}
                 </div>
+
                 {% if slot %}
-                <div class="fw-bold text-dark mt-2">{{ slot.section or 'Assigned Class' }}</div>
+                <div
+                    class="fw-bold text-dark mt-2 {% if top_ov and top_ov.kind in ('exchange_out', 'sub_out', 'leave') %}text-decoration-line-through opacity-75{% endif %}">
+                    {{ slot.section or 'Assigned Class' }}
+                </div>
                 <div class="small text-muted">{{ slot.subject or 'Scheduled Hour' }}</div>
-                {% else %}
+                {% elif not top_ov %}
                 <div class="small text-muted mt-2">Free Hour</div>
                 {% endif %}
+
+                {% for ov in ov_list %}
+                <div class="mt-2 pt-2 border-top border-dark-subtle">
+                    <span class="badge {{ ov.badge_cls }} d-inline-block mb-1">{{ ov.badge }}</span>
+                    <div class="text-dark" style="font-size: 0.74rem;">{{ ov.detail }}</div>
+                </div>
+                {% endfor %}
             </div>
         </div>
         {% endfor %}
@@ -115,13 +139,25 @@
                     <td class="fw-bold">Day {{ d }}</td>
                     {% for h in hours %}
                     {% set cell = grid[d][h] %}
-                    <td>
+                    {% set ov_list = overrides[d][h] if overrides is defined and overrides else [] %}
+                    {% set top_ov = ov_list[0] if ov_list else None %}
+                    <td class="{% if top_ov %}{{ top_ov.card_cls }}{% endif %}">
                         {% if cell %}
-                        <div class="fw-semibold small">{{ cell.section }}</div>
-                        <div class="text-muted" style="font-size: 0.76rem;">{{ cell.subject }}</div>
-                        {% else %}
+                        <div
+                            class="fw-semibold small {% if top_ov and top_ov.kind in ('exchange_out', 'sub_out', 'leave') %}text-decoration-line-through opacity-75{% endif %}">
+                            {{ cell.section }}
+                        </div>
+                        <div class="text-muted" style="font-size: 0.74rem;">{{ cell.subject }}</div>
+                        {% elif not top_ov %}
                         <span class="text-muted small">&mdash;</span>
                         {% endif %}
+
+                        {% for ov in ov_list %}
+                        <div class="mt-1">
+                            <span class="badge {{ ov.badge_cls }}" style="font-size: 0.68rem;">{{ ov.badge }}</span>
+                            <div class="text-muted" style="font-size: 0.68rem;">{{ ov.detail }}</div>
+                        </div>
+                        {% endfor %}
                     </td>
                     {% endfor %}
                 </tr>
