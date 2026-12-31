@@ -247,9 +247,10 @@ def inject_user_context():
 
 @app.route("/logout")
 def logout():
+    was_faculty = (session.get("role") == "faculty")
     session.clear()
-    flash("Signed out successfully.", "info")
-    return redirect(url_for("login"))
+    flash("You have been signed out.", "info")
+    return redirect(url_for("login", role="faculty" if was_faculty else "hod"))
 
 
 # -------------------- DASHBOARD --------------------

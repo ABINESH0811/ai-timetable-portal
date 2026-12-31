@@ -82,6 +82,96 @@
                         Logout
                     </a>
                 </div>
+                {% elif session.get('role') == 'faculty' %}
+                <ul class="navbar-nav nav-pills-custom me-auto ms-lg-3 gap-1 my-2 my-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'faculty_portal' %}active{% endif %}"
+                            href="{{ url_for('faculty_portal') }}">
+                            <i class="bi bi-calendar2-week me-1"></i>My Timetable
+                        </a>
+                    </li>
+                </ul>
+                <div class="d-flex align-items-center gap-3">
+                    <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
+                        <i class="bi bi-mortarboard-fill text-primary me-1"></i>{{ session.get('faculty_name') or
+                        session.get('user') }}
+                    </span>
+                    <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                        Logout
+                    </a>
+                </div>
+                {% elif session.get('role') == 'faculty' %}
+                <ul class="navbar-nav nav-pills-custom me-auto ms-lg-3 gap-1 my-2 my-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'faculty_portal' %}active{% endif %}"
+                            href="{{ url_for('faculty_portal') }}">
+                            <i class="bi bi-calendar2-week me-1"></i>My Timetable
+                        </a>
+                    </li>
+                </ul>
+                <div class="d-flex align-items-center gap-3">
+                    <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
+                        <i class="bi bi-mortarboard-fill text-primary me-1"></i>{{ session.get('faculty_name') or
+                        session.get('user') }}
+                    </span>
+                    <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                        Logout
+                    </a>
+                </div>
+                {% elif session.get('role') == 'faculty' %}
+                <ul class="navbar-nav nav-pills-custom me-auto ms-lg-3 gap-1 my-2 my-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'faculty_portal' %}active{% endif %}"
+                            href="{{ url_for('faculty_portal') }}">
+                            <i class="bi bi-calendar2-week me-1"></i>My Timetable
+                        </a>
+                    </li>
+                </ul>
+                <div class="d-flex align-items-center gap-3">
+                    <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
+                        <i class="bi bi-mortarboard-fill text-primary me-1"></i>{{ session.get('faculty_name') or
+                        session.get('user') }}
+                    </span>
+                    <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                        Logout
+                    </a>
+                </div>
+                {% elif session.get('role') == 'faculty' %}
+                <ul class="navbar-nav nav-pills-custom me-auto ms-lg-3 gap-1 my-2 my-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'faculty_portal' %}active{% endif %}"
+                            href="{{ url_for('faculty_portal') }}">
+                            <i class="bi bi-calendar2-week me-1"></i>My Timetable
+                        </a>
+                    </li>
+                </ul>
+                <div class="d-flex align-items-center gap-3">
+                    <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
+                        <i class="bi bi-mortarboard-fill text-primary me-1"></i>{{ session.get('faculty_name') or
+                        session.get('user') }}
+                    </span>
+                    <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                        <i class="bi bi-box-arrow-right me-1"></i>Logout
+                    </a>
+                </div>
+                {% elif session.get('role') == 'faculty' %}
+                <ul class="navbar-nav nav-pills-custom me-auto ms-lg-3 gap-1 my-2 my-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'faculty_portal' %}active{% endif %}"
+                            href="{{ url_for('faculty_portal') }}">
+                            <i class="bi bi-calendar2-week me-1"></i>My Timetable
+                        </a>
+                    </li>
+                </ul>
+                <div class="d-flex align-items-center gap-3">
+                    <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
+                        <i class="bi bi-mortarboard-fill text-primary me-1"></i>{{ session.get('faculty_name') or
+                        session.get('user') }}
+                    </span>
+                    <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                        Logout
+                    </a>
+                </div>
                 {% endif %}
             </div>
         </div>
