@@ -1,4 +1,5 @@
 import os
+import re
 from collections import defaultdict
 from functools import wraps
 from flask import (
@@ -336,54 +337,79 @@ def hod_reject_faculty(fid):
     flash(f"Rejected faculty registration: {fac.name} ({fac.initials}).", "warning")
     return redirect(request.referrer or "/")
 
+DAY_INDEX_TO_LETTER = {0: "A", 1: "B", 2: "C", 3: "D", 4: "E", 5: "F"}
+
+
+def _matches_faculty_initials(raw_initials, target_initials):
+    """Match faculty initials even when multiple staff share a lab cell (e.g. 'ASR, VF' or 'ASR/VF/LP')."""
+    if not raw_initials or not target_initials:
+        return False
+    tokens = {t.strip().upper() for t in re.split(r"[,/+&()]+|\s+", str(raw_initials)) if t.strip()}
+    return target_initials.strip().upper() in tokens
+
 DAY_ORDERS = ["A", "B", "C", "D", "E", "F"]
 HOURS = [1, 2, 3, 4, 5]
-
+DAY_INDEX_TO_LETTER = {0: "A", 1: "B", 2: "C", 3: "D", 4: "E", 5: "F"}
 
 def get_faculty_timetable_grid(fac):
-    """Build a 6x5 (Day A-F x Hour 1-5) schedule lookup for the logged-in faculty."""
+    """Build a 6x5 (Day A-F x Hour 1-5) schedule from the active TimetableRun and FacultyExternalDuty."""
     grid = {d: {h: None for h in HOURS} for d in DAY_ORDERS}
-    assigned_hours = 0
 
-    # Safely look up your existing timetable model if named TimetableEntry / TimetableSlot / Schedule
-    tt_model = (
-        globals().get("TimetableEntry")
-        or globals().get("TimetableSlot")
-        or globals().get("Timetable")
-        or globals().get("Schedule")
+    # Prefer latest published run; fall back to latest run overall
+    active_run = (
+        TimetableRun.query.filter_by(is_published=True)
+        .order_by(TimetableRun.created_at.desc(), TimetableRun.id.desc())
+        .first()
+        or TimetableRun.query.order_by(TimetableRun.created_at.desc(), TimetableRun.id.desc()).first()
     )
-    if tt_model is None:
-        return grid, assigned_hours
 
-    try:
-        if hasattr(tt_model, "faculty_id"):
-            entries = tt_model.query.filter_by(faculty_id=fac.id).all()
-        elif hasattr(tt_model, "faculty_initials"):
-            entries = tt_model.query.filter_by(faculty_initials=fac.initials).all()
-        else:
-            entries = []
+    if active_run:
+        class_map = {c.id: c.display_name for c in AcademicClass.query.all()}
+        slots = TimetableSlot.query.filter_by(run_id=active_run.id).all()
 
-        for e in entries:
-            d = str(getattr(e, "day_order", getattr(e, "day", "")) or "").strip().upper()
-            h_raw = getattr(e, "hour", getattr(e, "period", getattr(e, "hour_slot", None)))
-            try:
-                h = int(h_raw)
-            except (TypeError, ValueError):
+        for s in slots:
+            if not _matches_faculty_initials(s.faculty_initials, fac.initials):
                 continue
 
-            if d in grid and h in grid[d]:
-                sec = getattr(e, "section_name", None) or getattr(e, "class_name", None) or (
-                    getattr(getattr(e, "section", None), "name", "")
-                )
-                subj = getattr(e, "subject_name", None) or getattr(e, "course_title", None) or (
-                    getattr(getattr(e, "subject", None), "name", "")
-                )
-                room = getattr(e, "room", getattr(e, "lab_room", "")) or ""
-                grid[d][h] = {"section": sec, "subject": subj, "room": room}
-                assigned_hours += 1
-    except Exception:
-        pass
+            d = DAY_INDEX_TO_LETTER.get(s.day_order, str(s.day_order).strip().upper())
+            h = parse_hour_int(s.hour_slot)
+            if d not in grid or h not in grid[d]:
+                continue
 
+            sec_name = class_map.get(s.class_id, f"Class {s.class_id}")
+            subj_name = (s.subject_label or "").strip()
+            tag = "LAB" if s.is_lab else ("Fixed" if s.is_fixed else "")
+
+            # Merge combined-class sections occupying the exact same slot
+            if grid[d][h] is None:
+                grid[d][h] = {"section": sec_name, "subject": subj_name, "room": tag}
+            else:
+                if sec_name and sec_name not in grid[d][h]["section"]:
+                    grid[d][h]["section"] += f" + {sec_name}"
+                if subj_name and subj_name not in grid[d][h]["subject"]:
+                    grid[d][h]["subject"] += f" / {subj_name}"
+
+    # Include external / BCA duties for the same academic year & semester
+    duty_q = FacultyExternalDuty.query.filter_by(faculty_id=fac.id)
+    if active_run:
+        duty_q = duty_q.filter_by(
+            academic_year=active_run.academic_year,
+            semester_type=active_run.semester_type,
+        )
+
+    for duty in duty_q.all():
+        d = DAY_INDEX_TO_LETTER.get(duty.day_order, str(duty.day_order).strip().upper())
+        h = parse_hour_int(duty.hour_slot)
+        if d in grid and h in grid[d] and grid[d][h] is None:
+            grid[d][h] = {
+                "section": "External / BCA",
+                "subject": duty.label or "External Duty",
+                "room": "External",
+            }
+
+    assigned_hours = sum(
+        1 for d in DAY_ORDERS for h in HOURS if grid[d][h] is not None
+    )
     return grid, assigned_hours
 
 
