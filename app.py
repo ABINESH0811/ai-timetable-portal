@@ -178,16 +178,22 @@ def login():
         password = (request.form.get("password") or "").strip()
 
         if login_role == "faculty":
-            identifier = username.upper()
+            identifier = (request.form.get("username") or "").strip().upper()
+            password = (request.form.get("password") or "").strip()
+
+            if not identifier or not password:
+                flash("Please enter your Faculty ID or Initial and password.", "warning")
+                return redirect(url_for("login", role="faculty"))
+
             fac = Faculty.query.filter(
                 db.or_(
-                    db.func.upper(Faculty.initials) == identifier,
-                    db.func.upper(Faculty.faculty_id) == identifier,
+                    db.func.upper(db.func.trim(Faculty.faculty_id)) == identifier,
+                    db.func.upper(db.func.trim(Faculty.initials)) == identifier,
                 )
             ).first()
 
             if not fac or not fac.password_hash or not check_password_hash(fac.password_hash, password):
-                flash("Invalid Faculty ID / Initials or password.", "danger")
+                flash("Invalid Faculty ID / Initial or password.", "danger")
                 return redirect(url_for("login", role="faculty"))
 
             if fac.approval_status == "pending":
@@ -207,13 +213,19 @@ def login():
             return redirect(url_for("faculty_portal"))
 
         # HOD Login branch (only runs when login_role == "hod")
-        if username == ADMIN_USERNAME and password == ADMIN_PASSWORD:  # keep your existing HOD credential check here
+        # HOD Login branch (runs when login_role == "hod")
+        user = AdminUser.query.filter_by(username=username).first()
+        if user and check_password_hash(user.password_hash, password):
             session.clear()
+            session["admin_id"] = user.id
             session["logged_in"] = True
-            session["user"] = username
+            session["user"] = user.username
             session["role"] = "hod"
             flash("Welcome back, HOD!", "success")
-            return redirect(url_for("dashboard"))  # keep your existing HOD dashboard endpoint name
+            return redirect(url_for("dashboard"))
+
+        flash("Invalid HOD username or password.", "danger")
+        return redirect(url_for("login", role="hod"))
 
         flash("Invalid HOD username or password.", "danger")
         return redirect(url_for("login", role="hod"))
