@@ -1767,6 +1767,7 @@ def substitutions():
         free_staff=free_staff,
         busy_staff=busy_staff,
         leave_plan=leave_plan,
+        portal_substitutions=portal_substitutions,
     )
 
 
@@ -2189,26 +2190,6 @@ def build_faculty_schedule_overrides(fac):
                         })
 
     return overrides
-
-@app.route("/hod/requests/<int:req_id>/approve", methods=["POST"])
-def hod_approve_request(req_id):
-    if session.get("role") != "hod" and not session.get("admin_username"):
-        flash("HOD authorization required.", "danger")
-        return redirect(url_for("login", role="hod"))
-
-    req = FacultyRequest.query.get_or_404(req_id)
-
-    assigned_raw = (request.form.get("assigned_target_faculty_id") or "").strip()
-    if req.request_type == "substitution" and assigned_raw.isdigit():
-        req.target_faculty_id = int(assigned_raw)
-
-    req.status = "approved"
-    req.hod_remarks = (request.form.get("hod_remarks") or "").strip() or "Approved by HOD"
-    req.reviewed_at = datetime.utcnow()
-    db.session.commit()
-    flash(f"Approved {req.request_type.replace('_', ' ').title()} request from {req.requester.name}. Synced to ledger & timetables.", "success")
-    return redirect(request.referrer or url_for("dashboard"))
-
 
 with app.app_context():
     db.create_all()
