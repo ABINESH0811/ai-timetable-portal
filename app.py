@@ -1611,67 +1611,6 @@ def settings():
 
     return render_template("settings.html", settings=s)
 
-@app.route("/faculty/register", methods=["GET", "POST"])
-def faculty_register():
-    if request.method == "POST":
-        full_name = (request.form.get("full_name") or "").strip()
-        initials = (request.form.get("initials") or "").strip().upper()
-        designation = (request.form.get("designation") or "Assistant Professor").strip()
-        email = (request.form.get("email") or "").strip().lower()
-        password = (request.form.get("password") or "").strip()
-        confirm_password = (request.form.get("confirm_password") or "").strip()
-
-        if not full_name or not initials or not email:
-            flash("Please fill in all required faculty details.", "warning")
-            return redirect(url_for("faculty_register"))
-
-        if len(password) < 6:
-            flash("Password must be at least 6 characters long.", "warning")
-            return redirect(url_for("faculty_register"))
-
-        if password != confirm_password:
-            flash("Passwords do not match.", "warning")
-            return redirect(url_for("faculty_register"))
-
-        existing = Faculty.query.filter(db.func.upper(Faculty.initials) == initials).first()
-        s = DepartmentSetting.query.first()
-        default_cap = (
-            s.assoc_prof_max_hours if s and designation == "Associate Professor"
-            else (s.asst_prof_max_hours if s else 18)
-        )
-
-        if existing:
-            # Link login credentials to an already-configured department faculty record
-            if hasattr(existing, "password_hash") and existing.password_hash:
-                flash(f"Faculty '{initials}' is already registered. Please sign in.", "warning")
-                return redirect(url_for("login", role="faculty"))
-            if hasattr(existing, "email"):
-                existing.email = email
-            if hasattr(existing, "password_hash"):
-                existing.password_hash = generate_password_hash(password)
-            db.session.commit()
-            flash(f"Account activated for {existing.name} ({initials}). You can now sign in.", "success")
-            return redirect(url_for("login", role="faculty"))
-
-        new_fac = Faculty(
-            name=full_name,
-            initials=initials,
-            designation=designation,
-            max_hours=default_cap,
-        )
-        if hasattr(new_fac, "email"):
-            new_fac.email = email
-        if hasattr(new_fac, "password_hash"):
-            new_fac.password_hash = generate_password_hash(password)
-
-        db.session.add(new_fac)
-        db.session.commit()
-        flash(f"Registration successful for {full_name} ({initials}). Please sign in.", "success")
-        return redirect(url_for("login", role="faculty"))
-
-    return render_template("faculty_register.html")
-
-@app.route("/faculty/register", methods=["GET", "POST"])
 def faculty_register():
     if request.method == "POST":
         full_name = (request.form.get("full_name") or "").strip()
