@@ -77,6 +77,10 @@ class Faculty(db.Model):
     stream = db.Column(db.String(20), nullable=False, default="Commerce")  # Commerce | Computer | Hybrid
     max_hours = db.Column(db.Integer, nullable=False, default=18)
     is_active = db.Column(db.Boolean, default=True)
+    faculty_id = db.Column(db.String(20), unique=True, nullable=True)
+    email = db.Column(db.String(120), nullable=True)
+    password_hash = db.Column(db.String(255), nullable=True)
+    approval_status = db.Column(db.String(20), nullable=False, default="approved")  # pending | approved | rejected
 
     external_duties = db.relationship("FacultyExternalDuty", backref="faculty", cascade="all, delete-orphan")
 

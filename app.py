@@ -44,6 +44,11 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 # Prevents dropped-connection errors when Neon wakes from idle
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True, "pool_recycle": 300}
 app.config["UPLOAD_FOLDER"] = os.path.join(os.path.dirname(__file__), "uploads")
+app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
+    "pool_pre_ping": True,
+    "pool_recycle": 280,
+    "connect_args": {"connect_timeout": 15} if "postgresql" in app.config["SQLALCHEMY_DATABASE_URI"] else {},
+}
 os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 
 db.init_app(app)
@@ -63,6 +68,21 @@ def init_defaults():
 
 with app.app_context():
     db.create_all()
+    from sqlalchemy import text
+
+def ensure_faculty_columns():
+    stmts = [
+        "ALTER TABLE faculty ADD COLUMN IF NOT EXISTS faculty_id VARCHAR(20)",
+        "ALTER TABLE faculty ADD COLUMN IF NOT EXISTS email VARCHAR(120)",
+        "ALTER TABLE faculty ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255)",
+        "ALTER TABLE faculty ADD COLUMN IF NOT EXISTS approval_status VARCHAR(20) NOT NULL DEFAULT 'approved'",
+    ]
+    for sql in stmts:
+        try:
+            db.session.execute(text(sql))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
     insp = inspect(db.engine)
     if "fixed_slots" in insp.get_table_names():
         fs_cols = {c["name"] for c in insp.get_columns("fixed_slots")}
@@ -163,6 +183,34 @@ def login():
             flash("Welcome back! Signed in as Administrator.", "success")
             return redirect(url_for("dashboard"))
         flash("Invalid username or password.", "danger")
+    if request.form.get("login_role") == "faculty":
+            identifier = (request.form.get("username") or "").strip().upper()
+            password = (request.form.get("password") or "").strip()
+
+            fac = Faculty.query.filter(
+                db.or_(
+                    db.func.upper(Faculty.initials) == identifier,
+                    db.func.upper(Faculty.faculty_id) == identifier,
+                )
+            ).first()
+
+            if not fac or not fac.password_hash or not check_password_hash(fac.password_hash, password):
+                flash("Invalid Faculty ID / Initials or password.", "danger")
+                return redirect(url_for("login", role="faculty"))
+
+            if fac.approval_status == "pending":
+                flash("Your account is pending HOD approval. You can sign in once approved.", "warning")
+                return redirect(url_for("login", role="faculty"))
+
+            if fac.approval_status == "rejected":
+                flash("Your registration request was rejected by the HOD. Please contact the HOD.", "danger")
+                return redirect(url_for("login", role="faculty"))
+
+            session["user"] = fac.initials
+            session["role"] = "faculty"
+            session["faculty_id"] = fac.id
+            flash(f"Welcome, {fac.name}!", "success")
+            return redirect(url_for("faculty_portal"))  # update to your faculty landing route
     return render_template("login.html")
 
 
@@ -195,6 +243,25 @@ def dashboard():
         match = [r for r in audit["faculty_rows"] if r["id"] == hod.id]
         hod_load = match[0]["total_hours"] if match else 0
 
+    faculty_requests = (
+        Faculty.query.filter(
+            db.or_(
+                Faculty.password_hash.isnot(None),
+                Faculty.approval_status.in_(["pending", "rejected"]),
+            )
+        )
+        .order_by(
+            db.case(
+                (Faculty.approval_status == "pending", 0),
+                (Faculty.approval_status == "approved", 1),
+                else_=2,
+            ),
+            Faculty.id.desc(),
+        )
+        .all()
+    )
+    pending_faculty_count = sum(1 for f in faculty_requests if f.approval_status == "pending")
+
     return render_template(
         "dashboard.html",
         stats=stats,
@@ -203,7 +270,26 @@ def dashboard():
         forecast=forecast,
         hod=hod,
         hod_load=hod_load,
+        faculty_requests=faculty_requests, 
+        pending_faculty_count=pending_faculty_count,
     )
+
+@app.route("/hod/faculty/<int:fid>/approve", methods=["POST"])
+def hod_approve_faculty(fid):
+    fac = Faculty.query.get_or_404(fid)
+    fac.approval_status = "approved"
+    db.session.commit()
+    flash(f"Approved faculty account: {fac.name} ({fac.initials}). They can now sign in.", "success")
+    return redirect(request.referrer or "/")
+
+
+@app.route("/hod/faculty/<int:fid>/reject", methods=["POST"])
+def hod_reject_faculty(fid):
+    fac = Faculty.query.get_or_404(fid)
+    fac.approval_status = "rejected"
+    db.session.commit()
+    flash(f"Rejected faculty registration: {fac.name} ({fac.initials}).", "warning")
+    return redirect(request.referrer or "/")
 
 
 # -------------------- SYLLABUS MANAGER & PDF PARSER --------------------
@@ -1649,16 +1735,26 @@ def faculty_register():
 
         if existing:
             if hasattr(existing, "password_hash") and existing.password_hash:
-                flash(f"Faculty '{initials}' is already registered. Please sign in.", "warning")
+                status = getattr(existing, "approval_status", "approved")
+                if status == "pending":
+                    flash(f"Registration for '{initials}' is already submitted and awaiting HOD approval.", "warning")
+                elif status == "rejected":
+                    flash(f"Registration for '{initials}' was rejected. Please contact the HOD.", "danger")
+                else:
+                    flash(f"Faculty '{initials}' is already registered. Please sign in.", "warning")
                 return redirect(url_for("login", role="faculty"))
+
             if hasattr(existing, "faculty_id"):
                 existing.faculty_id = faculty_id
             if hasattr(existing, "email"):
                 existing.email = email
             if hasattr(existing, "password_hash"):
                 existing.password_hash = generate_password_hash(password)
+            if hasattr(existing, "approval_status"):
+                existing.approval_status = "pending"
+
             db.session.commit()
-            flash(f"Account activated for {existing.name} ({initials}). You can now sign in.", "success")
+            flash(f"Registration submitted for {existing.name} ({initials}). Awaiting HOD approval before sign in.", "info")
             return redirect(url_for("login", role="faculty"))
 
         new_fac = Faculty(
@@ -1673,10 +1769,12 @@ def faculty_register():
             new_fac.email = email
         if hasattr(new_fac, "password_hash"):
             new_fac.password_hash = generate_password_hash(password)
+        if hasattr(new_fac, "approval_status"):
+            new_fac.approval_status = "pending"
 
         db.session.add(new_fac)
         db.session.commit()
-        flash(f"Registration successful for {full_name} ({initials}). Please sign in.", "success")
+        flash(f"Registration submitted for {full_name} ({initials}). Awaiting HOD approval before sign in.", "info")
         return redirect(url_for("login", role="faculty"))
 
     return render_template("faculty_register.html")
