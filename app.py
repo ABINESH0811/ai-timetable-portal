@@ -781,6 +781,42 @@ def faculty_portal():
         pending_incoming_count=pending_incoming_count,
     )
 
+@app.route("/faculty/change-password", methods=["POST"])
+def faculty_change_password():
+    me = _get_logged_in_faculty()
+    if not me:
+        flash("Please sign in as faculty to change your password.", "warning")
+        return redirect(url_for("login", role="faculty"))
+
+    current_password = (request.form.get("current_password") or "").strip()
+    new_password = (request.form.get("new_password") or "").strip()
+    confirm_password = (request.form.get("confirm_password") or "").strip()
+
+    if not current_password or not new_password or not confirm_password:
+        flash("All password fields are required.", "danger")
+        return redirect(url_for("faculty_portal"))
+
+    if not me.password_hash or not check_password_hash(me.password_hash, current_password):
+        flash("Current password is incorrect.", "danger")
+        return redirect(url_for("faculty_portal"))
+
+    if len(new_password) < 6:
+        flash("New password must be at least 6 characters long.", "danger")
+        return redirect(url_for("faculty_portal"))
+
+    if new_password != confirm_password:
+        flash("New password and confirm password do not match.", "danger")
+        return redirect(url_for("faculty_portal"))
+
+    if new_password == current_password:
+        flash("New password must be different from your current password.", "warning")
+        return redirect(url_for("faculty_portal"))
+
+    me.password_hash = generate_password_hash(new_password)
+    db.session.commit()
+    flash("Your password has been updated successfully.", "success")
+    return redirect(url_for("faculty_portal"))
+
 
 @app.route("/faculty/requests/submit", methods=["POST"])
 def faculty_submit_request():
