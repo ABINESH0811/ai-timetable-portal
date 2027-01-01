@@ -1,130 +1,386 @@
 {% extends "base.html" %}
 {% block title %}Department Settings{% endblock %}
 
+{% block head_extra %}
+<style>
+  .settings-group-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .settings-group-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background-color: var(--border);
+  }
+
+  .settings-unit-addon {
+    background-color: var(--bg-subtle);
+    border-color: var(--border-strong);
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .settings-pwd-toggle {
+    border-color: var(--border-strong);
+    color: var(--muted);
+    background-color: var(--bg-subtle);
+  }
+
+  .settings-pwd-toggle:hover {
+    background-color: var(--navy-soft);
+    border-color: var(--navy-border);
+    color: var(--navy);
+  }
+
+  .spec-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .spec-list-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.68rem 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.84rem;
+  }
+
+  .spec-list-item:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .spec-list-item:first-child {
+    padding-top: 0;
+  }
+
+  .spec-key {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .spec-val {
+    color: var(--heading);
+    font-weight: 700;
+    text-align: right;
+  }
+
+  .impact-note {
+    padding: 0.85rem 1rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border);
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .impact-note ul {
+    padding-left: 1.1rem;
+    margin: 0.45rem 0 0;
+  }
+
+  .impact-note li {
+    margin-bottom: 0.3rem;
+  }
+
+  .impact-note li:last-child {
+    margin-bottom: 0;
+  }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-lg-8">
-    <div class="card-soft p-4">
-      <h4 class="fw-bold mb-1" style="color: var(--navy);">Department &amp; Solver Settings</h4>
-      <p class="text-muted small mb-4">Configure college headers, computer lab capacity, and UGC workload norms.</p>
-
-      <form method="POST">
-        <div class="row g-3">
-          <div class="col-md-12">
-            <label class="form-label fw-semibold small">College Name</label>
-            <input type="text" name="college_name" class="form-control" value="{{ settings.college_name }}" required>
-          </div>
-          <div class="col-md-8">
-            <label class="form-label fw-semibold small">Department Name</label>
-            <input type="text" name="department_name" class="form-control" value="{{ settings.department_name }}"
-              required>
-          </div>
-          <div class="col-md-4">
-            <label class="form-label fw-semibold small">Shift Label</label>
-            <input type="text" name="shift_label" class="form-control" value="{{ settings.shift_label }}" required>
-          </div>
-
-          <hr class="my-3">
-
-          <div class="col-md-6">
-            <label class="form-label fw-semibold small">Available Computer Lab Rooms (Max Parallel Labs)</label>
-            <input type="number" name="computer_lab_rooms" min="1" max="10" class="form-control"
-              value="{{ settings.computer_lab_rooms }}" required>
-            <div class="form-text">Hard constraint enforced by the AI solver per Day/Hour slot.</div>
-          </div>
-          <div class="col-md-6">
-            <label class="form-label fw-semibold small">Standard New-Hire Teaching Load (Hrs / Cycle)</label>
-            <input type="number" name="new_hire_norm_hours" min="8" max="24" class="form-control"
-              value="{{ settings.new_hire_norm_hours }}" required>
-            <div class="form-text">Used by the Staffing Predictor to calculate required new faculty.</div>
-          </div>
-          <div class="col-md-4">
-            <label class="form-label fw-semibold small">HoD Default Max Hours</label>
-            <input type="number" name="hod_max_hours" min="6" max="20" class="form-control"
-              value="{{ settings.hod_max_hours }}" required>
-          </div>
-          <div class="col-md-4">
-            <label class="form-label fw-semibold small">Associate Prof Default Max Hours</label>
-            <input type="number" name="assoc_prof_max_hours" min="8" max="24" class="form-control"
-              value="{{ settings.assoc_prof_max_hours }}" required>
-          </div>
-          <div class="col-md-4">
-            <label class="form-label fw-semibold small">Assistant Prof Default Max Hours</label>
-            <input type="number" name="asst_prof_max_hours" min="8" max="24" class="form-control"
-              value="{{ settings.asst_prof_max_hours }}" required>
-          </div>
-        </div>
-
-        <div class="mt-4 d-flex justify-content-end">
-          <button type="submit" class="btn btn-navy px-4">
-            <i class="bi bi-check2-circle me-1"></i>Save Settings
-          </button>
-        </div>
-      </form>
-    </div>
+<!-- Page Header -->
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Department &amp; Solver Settings</h1>
+    <p class="page-subtitle mb-0">
+      Configure institutional headers, computer lab capacity limits, UGC workload norms, and coordinator account
+      security.
+    </p>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <a href="{{ url_for('faculty') }}" class="btn btn-soft btn-sm px-3 py-2">
+      <i class="bi bi-people me-1"></i>Faculty Roster
+    </a>
+    <a href="{{ url_for('timetable') }}" class="btn btn-navy btn-sm px-3 py-2">
+      <i class="bi bi-cpu me-1"></i>AI Timetable
+    </a>
   </div>
 </div>
 
-<!-- Update Admin Password Card -->
-<div class="card-soft p-4 mt-4">
-  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-    <div>
-      <h5 class="fw-bold mb-0" style="color: var(--navy);">
-        <i class="bi bi-shield-lock-fill text-primary me-2"></i>Update Portal Password
-      </h5>
-      <div class="small text-muted">
-        Change the sign-in password for the currently logged-in coordinator account.
+<div class="row g-4 align-items-start">
+  <!-- Left Column: Department Settings + Coordinator Password -->
+  <div class="col-lg-8 d-flex flex-column gap-4">
+    <!-- Card 1: Institutional & Solver Configuration -->
+    <div class="card-soft">
+      <div class="card-soft-header">
+        <div>
+          <h2 class="section-title">
+            <i class="bi bi-sliders text-primary"></i>
+            <span>Institutional &amp; Solver Parameters</span>
+          </h2>
+          <div class="small text-muted mt-1">
+            Values saved here govern PDF/Excel export headers, CP-SAT lab constraints, and staffing forecasts.
+          </div>
+        </div>
+      </div>
+
+      <div class="card-soft-body">
+        <form method="POST" id="deptSettingsForm">
+          <!-- Section A: Institutional Identity -->
+          <div class="settings-group-label">
+            <i class="bi bi-building text-primary"></i>
+            <span>Institutional Identity</span>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-12">
+              <label class="form-label" for="setCollegeName">College Name</label>
+              <input type="text" id="setCollegeName" name="college_name" class="form-control"
+                value="{{ settings.college_name }}" placeholder="Enter college name" required>
+            </div>
+
+            <div class="col-md-8">
+              <label class="form-label" for="setDeptName">Department Name</label>
+              <input type="text" id="setDeptName" name="department_name" class="form-control"
+                value="{{ settings.department_name }}" placeholder="Enter department name" required>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label" for="setShiftLabel">Shift Label</label>
+              <input type="text" id="setShiftLabel" name="shift_label" class="form-control"
+                value="{{ settings.shift_label }}" placeholder="Enter shift label" required>
+            </div>
+          </div>
+
+          <!-- Section B: Solver Capacity & Staffing Norm -->
+          <div class="settings-group-label">
+            <i class="bi bi-cpu text-primary"></i>
+            <span>Solver Capacity &amp; Forecast Norm</span>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-md-6">
+              <label class="form-label" for="setLabRooms">Available Computer Lab Rooms</label>
+              <div class="input-group">
+                <input type="number" id="setLabRooms" name="computer_lab_rooms" min="1" max="10" class="form-control"
+                  value="{{ settings.computer_lab_rooms }}" required>
+                <span class="input-group-text settings-unit-addon">Max Parallel Labs</span>
+              </div>
+              <div class="form-text">Hard constraint enforced by the CP-SAT solver per Day/Hour slot.</div>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label" for="setNewHireNorm">Standard New-Hire Teaching Load</label>
+              <div class="input-group">
+                <input type="number" id="setNewHireNorm" name="new_hire_norm_hours" min="8" max="24"
+                  class="form-control" value="{{ settings.new_hire_norm_hours }}" required>
+                <span class="input-group-text settings-unit-addon">Hrs / Cycle</span>
+              </div>
+              <div class="form-text">Used by the Staffing Predictor to estimate additional faculty hires.</div>
+            </div>
+          </div>
+
+          <!-- Section C: Designation Workload Caps -->
+          <div class="settings-group-label">
+            <i class="bi bi-mortarboard text-primary"></i>
+            <span>UGC Default Designation Caps</span>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label" for="setHodCap">HoD Default Max Hours</label>
+              <div class="input-group">
+                <input type="number" id="setHodCap" name="hod_max_hours" min="6" max="20" class="form-control"
+                  value="{{ settings.hod_max_hours }}" required>
+                <span class="input-group-text settings-unit-addon">Hrs</span>
+              </div>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label" for="setAssocCap">Associate Prof. Max Hours</label>
+              <div class="input-group">
+                <input type="number" id="setAssocCap" name="assoc_prof_max_hours" min="8" max="24" class="form-control"
+                  value="{{ settings.assoc_prof_max_hours }}" required>
+                <span class="input-group-text settings-unit-addon">Hrs</span>
+              </div>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label" for="setAsstCap">Assistant Prof. Max Hours</label>
+              <div class="input-group">
+                <input type="number" id="setAsstCap" name="asst_prof_max_hours" min="8" max="24" class="form-control"
+                  value="{{ settings.asst_prof_max_hours }}" required>
+                <span class="input-group-text settings-unit-addon">Hrs</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap justify-content-end gap-2 mt-4 pt-3 border-top">
+            <button type="reset" class="btn btn-outline-secondary btn-sm px-3 py-2">
+              Reset Changes
+            </button>
+            <button type="submit" class="btn btn-navy btn-sm px-4 py-2">
+              <i class="bi bi-check2-circle me-1"></i>Save Settings
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Card 2: Coordinator Account Security -->
+    <div class="card-soft">
+      <div class="card-soft-header">
+        <div>
+          <h2 class="section-title">
+            <i class="bi bi-shield-lock-fill text-primary"></i>
+            <span>Update Portal Password</span>
+          </h2>
+          <div class="small text-muted mt-1">
+            Update sign-in credentials for the currently logged-in coordinator account.
+          </div>
+        </div>
+        {% if admin_username %}
+        <span class="badge rounded-pill bg-primary-subtle text-primary px-3 py-2">
+          <i class="bi bi-person-check me-1"></i>{{ admin_username }}
+        </span>
+        {% endif %}
+      </div>
+
+      <div class="card-soft-body">
+        <div id="adminPwdMismatchAlert"
+          class="alert alert-danger d-none d-flex align-items-center gap-2 py-2 px-3 small mb-3 border-0" role="alert">
+          <i class="bi bi-exclamation-octagon-fill flex-shrink-0"></i>
+          <span>New password and confirmation do not match. Please re-enter to continue.</span>
+        </div>
+
+        <form method="POST" id="adminPasswordForm" class="row g-3" autocomplete="off">
+          <input type="hidden" name="action" value="update_password">
+
+          <div class="col-md-4">
+            <label for="currentPassword" class="form-label">Current Password</label>
+            <div class="input-group input-group-sm">
+              <input type="password" id="currentPassword" name="current_password" class="form-control"
+                placeholder="Enter current password" autocomplete="current-password" required>
+              <button type="button" class="btn settings-pwd-toggle" onclick="toggleSettingPwd('currentPassword', this)"
+                aria-label="Show or hide current password">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="col-md-4">
+            <label for="newPassword" class="form-label">New Password</label>
+            <div class="input-group input-group-sm">
+              <input type="password" id="newPassword" name="new_password" class="form-control"
+                placeholder="Minimum 6 characters" minlength="6" autocomplete="new-password" required>
+              <button type="button" class="btn settings-pwd-toggle" onclick="toggleSettingPwd('newPassword', this)"
+                aria-label="Show or hide new password">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="col-md-4">
+            <label for="confirmPassword" class="form-label">Confirm New Password</label>
+            <div class="input-group input-group-sm">
+              <input type="password" id="confirmPassword" name="confirm_password" class="form-control"
+                placeholder="Re-enter new password" minlength="6" autocomplete="new-password" required>
+              <button type="button" class="btn settings-pwd-toggle" onclick="toggleSettingPwd('confirmPassword', this)"
+                aria-label="Show or hide confirm password">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="col-12 d-flex justify-content-end pt-2 border-top">
+            <button type="submit" class="btn btn-navy btn-sm px-4 py-2">
+              <i class="bi bi-key-fill me-1"></i>Update Password
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
 
-  <form method="POST" class="row g-3" autocomplete="off">
-    <input type="hidden" name="action" value="update_password">
+  <!-- Right Column: Active Configuration Summary -->
+  <div class="col-lg-4">
+    <div class="card-soft">
+      <div class="card-soft-header">
+        <h2 class="section-title">
+          <i class="bi bi-clipboard2-data text-primary"></i>
+          <span>Active Policy Summary</span>
+        </h2>
+      </div>
 
-    <div class="col-md-4">
-      <label for="currentPassword" class="form-label small fw-semibold">Current Password</label>
-      <div class="input-group input-group-sm">
-        <input type="password" id="currentPassword" name="current_password" class="form-control"
-          placeholder="Enter current password" required>
-        <button type="button" class="btn btn-outline-secondary" onclick="toggleSettingPwd('currentPassword', this)"
-          tabindex="-1">
-          <i class="bi bi-eye"></i>
-        </button>
+      <div class="card-soft-body">
+        <ul class="spec-list mb-3">
+          <li class="spec-list-item">
+            <span class="spec-key">Shift</span>
+            <span class="spec-val">{{ settings.shift_label }}</span>
+          </li>
+          <li class="spec-list-item">
+            <span class="spec-key">Parallel Lab Capacity</span>
+            <span class="spec-val">{{ settings.computer_lab_rooms }} Room(s)</span>
+          </li>
+          <li class="spec-list-item">
+            <span class="spec-key">New-Hire Load Norm</span>
+            <span class="spec-val">{{ settings.new_hire_norm_hours }} hrs / cycle</span>
+          </li>
+          <li class="spec-list-item">
+            <span class="spec-key">HoD Cap</span>
+            <span class="spec-val">{{ settings.hod_max_hours }} hrs / cycle</span>
+          </li>
+          <li class="spec-list-item">
+            <span class="spec-key">Associate Prof. Cap</span>
+            <span class="spec-val">{{ settings.assoc_prof_max_hours }} hrs / cycle</span>
+          </li>
+          <li class="spec-list-item">
+            <span class="spec-key">Assistant Prof. Cap</span>
+            <span class="spec-val">{{ settings.asst_prof_max_hours }} hrs / cycle</span>
+          </li>
+        </ul>
+
+        <div class="impact-note mb-3">
+          <div class="fw-semibold text-body">
+            <i class="bi bi-info-circle text-primary me-1"></i>Where These Settings Apply
+          </div>
+          <ul>
+            <li><strong>Lab Capacity:</strong> Blocks overlapping lab runs during AI timetable generation.</li>
+            <li><strong>New-Hire Norm:</strong> Drives hiring headcount inside Staffing Predictor.</li>
+            <li><strong>Designation Caps:</strong> Sets default weekly ceilings and audit thresholds.</li>
+          </ul>
+        </div>
+
+        <div class="d-grid gap-2">
+          <a href="{{ url_for('predictor') }}" class="btn btn-soft btn-sm py-2">
+            <i class="bi bi-graph-up-arrow me-1"></i>Open Staffing Predictor
+          </a>
+          <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary btn-sm py-2">
+            <i class="bi bi-speedometer2 me-1"></i>Back to Dashboard
+          </a>
+        </div>
       </div>
     </div>
-
-    <div class="col-md-4">
-      <label for="newPassword" class="form-label small fw-semibold">New Password</label>
-      <div class="input-group input-group-sm">
-        <input type="password" id="newPassword" name="new_password" class="form-control"
-          placeholder="Minimum 6 characters" minlength="6" required>
-        <button type="button" class="btn btn-outline-secondary" onclick="toggleSettingPwd('newPassword', this)"
-          tabindex="-1">
-          <i class="bi bi-eye"></i>
-        </button>
-      </div>
-    </div>
-
-    <div class="col-md-4">
-      <label for="confirmPassword" class="form-label small fw-semibold">Confirm New Password</label>
-      <div class="input-group input-group-sm">
-        <input type="password" id="confirmPassword" name="confirm_password" class="form-control"
-          placeholder="Re-enter new password" minlength="6" required>
-        <button type="button" class="btn btn-outline-secondary" onclick="toggleSettingPwd('confirmPassword', this)"
-          tabindex="-1">
-          <i class="bi bi-eye"></i>
-        </button>
-      </div>
-    </div>
-
-    <div class="col-12 d-flex justify-content-end">
-      <button type="submit" class="btn btn-navy btn-sm px-4">
-        <i class="bi bi-key-fill me-1"></i>Update Password
-      </button>
-    </div>
-  </form>
+  </div>
 </div>
+{% endblock %}
 
+{% block scripts %}
 <script>
   function toggleSettingPwd(inputId, btn) {
     const field = document.getElementById(inputId);
@@ -134,5 +390,19 @@
     field.type = isHidden ? "text" : "password";
     icon.className = isHidden ? "bi bi-eye-slash" : "bi bi-eye";
   }
+
+  document.getElementById("adminPasswordForm")?.addEventListener("submit", function (e) {
+    const newPwd = document.getElementById("newPassword").value;
+    const confirmPwd = document.getElementById("confirmPassword").value;
+    const alertBox = document.getElementById("adminPwdMismatchAlert");
+
+    if (newPwd !== confirmPwd) {
+      e.preventDefault();
+      alertBox?.classList.remove("d-none");
+      document.getElementById("confirmPassword")?.focus();
+    } else {
+      alertBox?.classList.add("d-none");
+    }
+  });
 </script>
 {% endblock %}

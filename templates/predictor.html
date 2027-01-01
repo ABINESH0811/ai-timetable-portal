@@ -1,161 +1,266 @@
 {% extends "base.html" %}
-{% block title %}Staffing & Workload Predictor{% endblock %}
+{% block title %}Staffing &amp; Workload Predictor{% endblock %}
 
 {% block head_extra %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+    .scenario-subrow {
+        margin-top: 0.25rem;
+        padding-top: 1rem;
+        border-top: 1px dashed var(--border);
+    }
+
+    .util-meter {
+        height: 6px;
+        border-radius: 999px;
+        background-color: var(--border);
+        overflow: hidden;
+        margin-top: 0.55rem;
+    }
+
+    .util-meter-fill {
+        height: 100%;
+        border-radius: 999px;
+        transition: width 0.35s ease;
+    }
+
+    .chart-stage {
+        position: relative;
+        height: 270px;
+        width: 100%;
+    }
+
+    .cohort-total-row td {
+        background-color: var(--bg-subtle);
+        border-top: 1px solid var(--border-strong);
+        font-weight: 700;
+    }
+
+    .section-count-input {
+        text-align: center;
+        font-weight: 600;
+    }
+</style>
 {% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<!-- Page Header -->
+<div class="page-header">
     <div>
-        <h3 class="fw-bold mb-1" style="color: var(--navy);">Commerce vs. Computer Faculty Requirement Predictor</h3>
-        <div class="text-muted small">
-            Simulate UG section expansion and biennial syllabus transitions (2023 &rarr; 2025 &rarr; 2027) with 2&times;
-            lab co-teaching and HoD hour relaxation.
-        </div>
+        <h1 class="page-title">Commerce vs. Computer Staffing Predictor</h1>
+        <p class="page-subtitle mb-0">
+            Simulate UG and PG section expansion across biennial syllabus transitions (2023 &rarr; 2025 &rarr; 2027)
+            with 2&times; lab co-teaching and HoD workload caps.
+        </p>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="{{ url_for('predictor') }}" class="btn btn-outline-secondary btn-sm px-3 py-2">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Defaults
+        </a>
+        <a href="{{ url_for('faculty') }}" class="btn btn-soft btn-sm px-3 py-2">
+            <i class="bi bi-people me-1"></i>Manage Faculty Roster
+        </a>
     </div>
 </div>
 
 <!-- Interactive What-If Scenario Controls -->
-<div class="card-soft p-4 mb-4">
-    <form method="GET" class="row g-3 align-items-end">
-        <div class="col-md-2">
-            <label class="form-label small fw-bold">Semester Cycle</label>
-            <select name="semester_type" class="form-select form-select-sm">
-                <option value="EVEN" {% if params.semester_type=='EVEN' %}selected{% endif %}>EVEN (Sem II, IV, VI)
-                </option>
-                <option value="ODD" {% if params.semester_type=='ODD' %}selected{% endif %}>ODD (Sem I, III, V)</option>
-            </select>
-        </div>
+<div class="card-soft mb-4">
+    <div class="card-soft-header">
+        <h2 class="section-title">
+            <i class="bi bi-sliders2 text-primary"></i>
+            <span>Scenario Parameters</span>
+        </h2>
+        <span class="small text-muted">Adjust section counts, syllabus versions, and hybrid load split to recalculate
+            staffing</span>
+    </div>
 
-        <div class="col-6 col-md-1">
-            <label class="form-label small fw-bold">I UG Secs</label>
-            <input type="number" name="ug1" class="form-control form-control-sm" value="{{ params.ug1 }}" min="0"
-                max="10">
-        </div>
-        <div class="col-6 col-md-1">
-            <label class="form-label small fw-bold">II UG Secs</label>
-            <input type="number" name="ug2" class="form-control form-control-sm" value="{{ params.ug2 }}" min="0"
-                max="10">
-        </div>
-        <div class="col-6 col-md-1">
-            <label class="form-label small fw-bold">III UG Secs</label>
-            <input type="number" name="ug3" class="form-control form-control-sm" value="{{ params.ug3 }}" min="0"
-                max="10">
-        </div>
-        <div class="col-6 col-md-1">
-            <label class="form-label small fw-bold">I PG</label>
-            <input type="number" name="pg1" class="form-control form-control-sm" value="{{ params.pg1 }}" min="0"
-                max="5">
-        </div>
-        <div class="col-6 col-md-1">
-            <label class="form-label small fw-bold">II PG</label>
-            <input type="number" name="pg2" class="form-control form-control-sm" value="{{ params.pg2 }}" min="0"
-                max="5">
-        </div>
+    <div class="card-soft-body">
+        <form method="GET" id="predictorForm" class="row g-3 align-items-end">
+            <div class="col-md-3 col-xl-2">
+                <label class="form-label" for="predSemType">Semester Cycle</label>
+                <select name="semester_type" id="predSemType" class="form-select form-select-sm">
+                    <option value="EVEN" {% if params.semester_type=='EVEN' %}selected{% endif %}>EVEN (Sem II, IV, VI)
+                    </option>
+                    <option value="ODD" {% if params.semester_type=='ODD' %}selected{% endif %}>ODD (Sem I, III, V)
+                    </option>
+                </select>
+            </div>
 
-        <div class="col-md-2">
-            <label class="form-label small fw-bold">Hybrid Split (Tally/Excel)</label>
-            <select name="hybrid_pct" class="form-select form-select-sm">
-                <option value="50" {% if params.hybrid_pct==50 %}selected{% endif %}>50% Comm / 50% Comp</option>
-                <option value="70" {% if params.hybrid_pct==70 %}selected{% endif %}>70% Comm / 30% Comp</option>
-                <option value="30" {% if params.hybrid_pct==30 %}selected{% endif %}>30% Comm / 70% Comp</option>
-                <option value="100" {% if params.hybrid_pct==100 %}selected{% endif %}>100% Commerce</option>
-                <option value="0" {% if params.hybrid_pct==0 %}selected{% endif %}>100% Computer</option>
-            </select>
-        </div>
+            <div class="col-4 col-md-2 col-xl-1">
+                <label class="form-label" for="predUg1">I UG</label>
+                <input type="number" id="predUg1" name="ug1" class="form-control form-control-sm section-count-input"
+                    value="{{ params.ug1 }}" min="0" max="10">
+            </div>
 
-        <div class="col-md-1">
-            <label class="form-label small fw-bold">BCA Load</label>
-            <select name="include_bca" class="form-select form-select-sm">
-                <option value="1" {% if params.include_bca %}selected{% endif %}>Yes</option>
-                <option value="0" {% if not params.include_bca %}selected{% endif %}>No</option>
-            </select>
-        </div>
+            <div class="col-4 col-md-2 col-xl-1">
+                <label class="form-label" for="predUg2">II UG</label>
+                <input type="number" id="predUg2" name="ug2" class="form-control form-control-sm section-count-input"
+                    value="{{ params.ug2 }}" min="0" max="10">
+            </div>
 
-        <div class="col-md-2">
-            <button type="submit" class="btn btn-navy btn-sm w-100 py-2">
-                <i class="bi bi-calculator me-1"></i>Run Forecast
-            </button>
-        </div>
+            <div class="col-4 col-md-2 col-xl-1">
+                <label class="form-label" for="predUg3">III UG</label>
+                <input type="number" id="predUg3" name="ug3" class="form-control form-control-sm section-count-input"
+                    value="{{ params.ug3 }}" min="0" max="10">
+            </div>
 
-        <!-- Second Row: Per-Year Syllabus Version & Multi-Year Intake Selector -->
-        <div class="col-md-3">
-            <label class="form-label small text-muted mb-1">I UG Syllabus</label>
-            <select name="syl_ug1" class="form-select form-select-sm">
-                {% for s in ug_syllabi %}
-                <option value="{{ s.id }}" {% if params.syl_ug1==s.id %}selected{% endif %}>{{ s.name }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="col-md-3">
-            <label class="form-label small text-muted mb-1">II UG Syllabus</label>
-            <select name="syl_ug2" class="form-select form-select-sm">
-                {% for s in ug_syllabi %}
-                <option value="{{ s.id }}" {% if params.syl_ug2==s.id %}selected{% endif %}>{{ s.name }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="col-md-3">
-            <label class="form-label small text-muted mb-1">III UG Syllabus</label>
-            <select name="syl_ug3" class="form-select form-select-sm">
-                {% for s in ug_syllabi %}
-                <option value="{{ s.id }}" {% if params.syl_ug3==s.id %}selected{% endif %}>{{ s.name }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="col-md-3">
-            <label class="form-label small text-muted mb-1">Rollout New UG Intake (Sections/Yr)</label>
-            <select name="new_intake" class="form-select form-select-sm">
-                {% for n in [3, 4, 5, 6] %}
-                <option value="{{ n }}" {% if params.new_intake==n %}selected{% endif %}>{{ n }} UG Sections / Year
-                </option>
-                {% endfor %}
-            </select>
-        </div>
-    </form>
+            <div class="col-6 col-md-2 col-xl-1">
+                <label class="form-label" for="predPg1">I PG</label>
+                <input type="number" id="predPg1" name="pg1" class="form-control form-control-sm section-count-input"
+                    value="{{ params.pg1 }}" min="0" max="5">
+            </div>
+
+            <div class="col-6 col-md-2 col-xl-1">
+                <label class="form-label" for="predPg2">II PG</label>
+                <input type="number" id="predPg2" name="pg2" class="form-control form-control-sm section-count-input"
+                    value="{{ params.pg2 }}" min="0" max="5">
+            </div>
+
+            <div class="col-md-5 col-xl-2">
+                <label class="form-label" for="predHybridPct">Hybrid Split (Tally / Excel)</label>
+                <select name="hybrid_pct" id="predHybridPct" class="form-select form-select-sm">
+                    <option value="50" {% if params.hybrid_pct==50 %}selected{% endif %}>50% Comm / 50% Comp</option>
+                    <option value="70" {% if params.hybrid_pct==70 %}selected{% endif %}>70% Comm / 30% Comp</option>
+                    <option value="30" {% if params.hybrid_pct==30 %}selected{% endif %}>30% Comm / 70% Comp</option>
+                    <option value="100" {% if params.hybrid_pct==100 %}selected{% endif %}>100% Commerce</option>
+                    <option value="0" {% if params.hybrid_pct==0 %}selected{% endif %}>100% Computer</option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-3 col-xl-1">
+                <label class="form-label" for="predBca">BCA Load</label>
+                <select name="include_bca" id="predBca" class="form-select form-select-sm">
+                    <option value="1" {% if params.include_bca %}selected{% endif %}>Yes</option>
+                    <option value="0" {% if not params.include_bca %}selected{% endif %}>No</option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-4 col-xl-2">
+                <button type="submit" class="btn btn-navy btn-sm w-100 py-2">
+                    <i class="bi bi-calculator me-1"></i>Run Forecast
+                </button>
+            </div>
+
+            <!-- Second Row: Per-Year Syllabus Version & Multi-Year Intake Selector -->
+            <div class="col-12">
+                <div class="row g-3 scenario-subrow">
+                    <div class="col-md-3">
+                        <label class="form-label" for="predSylUg1">I UG Syllabus Version</label>
+                        <select name="syl_ug1" id="predSylUg1" class="form-select form-select-sm">
+                            {% for s in ug_syllabi %}
+                            <option value="{{ s.id }}" {% if params.syl_ug1==s.id %}selected{% endif %}>{{ s.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="predSylUg2">II UG Syllabus Version</label>
+                        <select name="syl_ug2" id="predSylUg2" class="form-select form-select-sm">
+                            {% for s in ug_syllabi %}
+                            <option value="{{ s.id }}" {% if params.syl_ug2==s.id %}selected{% endif %}>{{ s.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="predSylUg3">III UG Syllabus Version</label>
+                        <select name="syl_ug3" id="predSylUg3" class="form-select form-select-sm">
+                            {% for s in ug_syllabi %}
+                            <option value="{{ s.id }}" {% if params.syl_ug3==s.id %}selected{% endif %}>{{ s.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="predNewIntake">Rollout New UG Intake (Sections / Yr)</label>
+                        <select name="new_intake" id="predNewIntake" class="form-select form-select-sm">
+                            {% for n in [3, 4, 5, 6] %}
+                            <option value="{{ n }}" {% if params.new_intake==n %}selected{% endif %}>{{ n }} UG Sections
+                                / Year</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
 </div>
 
-<!-- KPI Summary Cards (Whole Numbers, Light Palette) -->
+<!-- KPI Summary Strip -->
 <div class="row g-3 mb-4">
-    <div class="col-md-3">
+    <div class="col-sm-6 col-xl-3">
         <div class="kpi-card">
-            <div class="kpi-label">Commerce Faculty Needed</div>
-            <div class="kpi-value mt-1 text-primary">+{{ result.commerce.additional_faculty_needed }}</div>
-            <div class="small text-muted mt-1">
-                Demand: <strong>{{ result.commerce.demand_hours }}</strong> hrs vs Supply: <strong>{{
-                    result.commerce.supply_hours }}</strong> hrs
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="kpi-label">Commerce Faculty Needed</div>
+                    <div
+                        class="kpi-value mt-2 {% if result.commerce.additional_faculty_needed > 0 %}text-primary{% else %}text-success{% endif %}">
+                        +{{ result.commerce.additional_faculty_needed }}
+                    </div>
+                </div>
+                <span class="kpi-icon"><i class="bi bi-briefcase"></i></span>
+            </div>
+            <div class="small text-muted mt-2">
+                Demand: <strong class="text-body">{{ result.commerce.demand_hours }}</strong> hrs vs Supply:
+                <strong class="text-body">{{ result.commerce.supply_hours }}</strong> hrs
                 ({{ result.commerce.utilization_pct }}%)
             </div>
+            <div class="util-meter">
+                <div class="util-meter-fill {% if result.commerce.utilization_pct > 100 %}bg-danger{% elif result.commerce.utilization_pct >= 85 %}bg-primary{% else %}bg-success{% endif %}"
+                    data-pct="{{ [result.commerce.utilization_pct, 100]|min }}"></div>
+            </div>
         </div>
     </div>
-    <div class="col-md-3">
+
+    <div class="col-sm-6 col-xl-3">
         <div class="kpi-card">
-            <div class="kpi-label">Computer Faculty Needed</div>
-            <div class="kpi-value mt-1 text-success">+{{ result.computer.additional_faculty_needed }}</div>
-            <div class="small text-muted mt-1">
-                Demand: <strong>{{ result.computer.demand_hours }}</strong> hrs vs Supply: <strong>{{
-                    result.computer.supply_hours }}</strong> hrs
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="kpi-label">Computer Faculty Needed</div>
+                    <div class="kpi-value mt-2 text-success">+{{ result.computer.additional_faculty_needed }}</div>
+                </div>
+                <span class="kpi-icon text-success"><i class="bi bi-pc-display"></i></span>
+            </div>
+            <div class="small text-muted mt-2">
+                Demand: <strong class="text-body">{{ result.computer.demand_hours }}</strong> hrs vs Supply:
+                <strong class="text-body">{{ result.computer.supply_hours }}</strong> hrs
                 ({{ result.computer.utilization_pct }}%)
             </div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="kpi-card">
-            <div class="kpi-label">Total Additional Staff</div>
-            <div class="kpi-value mt-1">+{{ result.overall.total_additional_faculty }}</div>
-            <div class="small text-muted mt-1">
-                At {{ result.new_hire_norm_hours }} hrs/cycle norm &middot; Current staff: {{ result.staff_counts.Total
-                }}
+            <div class="util-meter">
+                <div class="util-meter-fill {% if result.computer.utilization_pct > 100 %}bg-danger{% elif result.computer.utilization_pct >= 85 %}bg-primary{% else %}bg-success{% endif %}"
+                    data-pct="{{ [result.computer.utilization_pct, 100]|min }}"></div>
             </div>
         </div>
     </div>
-    <div class="col-md-3">
+
+    <div class="col-sm-6 col-xl-3">
         <div class="kpi-card">
-            <div class="kpi-label">Computer Lab Rooms</div>
-            <div class="kpi-value mt-1">{{ result.overall.recommended_lab_rooms }}</div>
-            <div class="small text-muted mt-1">
-                {{ result.overall.total_lab_room_hours }} total lab hrs/cycle (incl. 2&times; co-teaching)
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="kpi-label">Total Additional Staff</div>
+                    <div class="kpi-value mt-2">+{{ result.overall.total_additional_faculty }}</div>
+                </div>
+                <span class="kpi-icon"><i class="bi bi-person-plus"></i></span>
+            </div>
+            <div class="small text-muted mt-2">
+                Norm: <strong class="text-body">{{ result.new_hire_norm_hours }}</strong> hrs/cycle &middot;
+                Current roster: <strong class="text-body">{{ result.staff_counts.Total }}</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="kpi-label">Computer Lab Rooms</div>
+                    <div class="kpi-value mt-2">{{ result.overall.recommended_lab_rooms }}</div>
+                </div>
+                <span class="kpi-icon"><i class="bi bi-hdd-network"></i></span>
+            </div>
+            <div class="small text-muted mt-2">
+                <strong class="text-body">{{ result.overall.total_lab_room_hours }}</strong> total lab hrs/cycle
+                (includes 2&times; co-teaching)
             </div>
         </div>
     </div>
@@ -164,95 +269,182 @@
 <!-- Charts Row -->
 <div class="row g-4 mb-4">
     <div class="col-lg-6">
-        <div class="card-soft p-4 h-100">
-            <h6 class="fw-bold mb-1">Stream Capacity vs. Projected Demand (Hours / Cycle)</h6>
-            <div class="small text-muted mb-3">
-                Includes HoD cap relaxation
-                {% if result.hod_info %}({{ result.hod_info[0].initials }}: {{ result.hod_info[0].cap }} hrs){% endif %}
-                and {{ result.bca_duty_hours }} external BCA duty hrs.
+        <div class="card-soft h-100">
+            <div class="card-soft-header">
+                <div>
+                    <h2 class="section-title">
+                        <i class="bi bi-bar-chart-fill text-primary"></i>
+                        <span>Stream Capacity vs. Projected Demand</span>
+                    </h2>
+                    <div class="small text-muted mt-1">
+                        Hours per 6-day cycle &middot;
+                        {% if result.hod_info %}HoD cap ({{ result.hod_info[0].initials }}: {{ result.hod_info[0].cap }}
+                        hrs) &middot; {% endif %}
+                        {{ result.bca_duty_hours }} external BCA duty hrs
+                    </div>
+                </div>
             </div>
-            <canvas id="streamChart" height="190"></canvas>
+            <div class="card-soft-body">
+                <div class="chart-stage">
+                    <canvas id="streamChart"></canvas>
+                </div>
+            </div>
         </div>
     </div>
+
     <div class="col-lg-6">
-        <div class="card-soft p-4 h-100">
-            <h6 class="fw-bold mb-1">4-Year Expansion Rollout ({{ params.new_intake }} New UG Sections/Year)</h6>
-            <div class="small text-muted mb-3">Projected additional Commerce vs. Computer hires as the new section moves
-                I &rarr; II &rarr; III UG.</div>
-            <canvas id="rolloutChart" height="190"></canvas>
+        <div class="card-soft h-100">
+            <div class="card-soft-header">
+                <div>
+                    <h2 class="section-title">
+                        <i class="bi bi-graph-up-arrow text-success"></i>
+                        <span>4-Year Expansion Rollout ({{ params.new_intake }} UG Sec/Yr)</span>
+                    </h2>
+                    <div class="small text-muted mt-1">
+                        Additional Commerce vs. Computer hires projected as expanded sections progress from I to III UG
+                    </div>
+                </div>
+            </div>
+            <div class="card-soft-body">
+                <div class="chart-stage">
+                    <canvas id="rolloutChart"></canvas>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 
 <!-- Tables Row -->
+{% set tot = namespace(sections=0, comm=0, comp=0, hyb=0, total=0) %}
+{% for row in result.year_breakdown %}
+{% set tot.sections = tot.sections + row.sections %}
+{% set tot.comm = tot.comm + row.commerce_hrs %}
+{% set tot.comp = tot.comp + row.computer_hrs %}
+{% set tot.hyb = tot.hyb + row.hybrid_hrs %}
+{% set tot.total = tot.total + row.total_faculty_hrs %}
+{% endfor %}
+
 <div class="row g-4">
     <!-- Cohort Breakdown -->
     <div class="col-lg-6">
-        <div class="card-soft p-4 h-100">
-            <h5 class="fw-bold mb-3">Cohort-Wise Teaching Demand Breakdown</h5>
-            <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Cohort</th>
-                            <th>Syllabus</th>
-                            <th class="text-center">Sec</th>
-                            <th class="text-center">Comm</th>
-                            <th class="text-center">Comp</th>
-                            <th class="text-center">Hybrid</th>
-                            <th class="text-center">Total Hrs</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for row in result.year_breakdown %}
-                        <tr>
-                            <td class="fw-semibold">{{ row.cohort }} <span class="text-muted small">(S{{ row.semester
-                                    }})</span></td>
-                            <td class="small text-muted">{{ row.syllabus }}</td>
-                            <td class="text-center fw-bold">{{ row.sections }}</td>
-                            <td class="text-center">{{ row.commerce_hrs }}</td>
-                            <td class="text-center">{{ row.computer_hrs }}</td>
-                            <td class="text-center">{{ row.hybrid_hrs }}</td>
-                            <td class="text-center fw-bold text-primary">{{ row.total_faculty_hrs }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+        <div class="card-soft h-100">
+            <div class="card-soft-header">
+                <div>
+                    <h2 class="section-title">
+                        <i class="bi bi-table text-primary"></i>
+                        <span>Cohort-Wise Teaching Demand</span>
+                    </h2>
+                    <div class="small text-muted mt-1">Effective faculty teaching hours per cohort and stream</div>
+                </div>
+                <span class="badge rounded-pill bg-primary-subtle text-primary px-3 py-2">{{ params.semester_type }}
+                    Cycle</span>
+            </div>
+
+            <div class="card-soft-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Cohort</th>
+                                <th>Syllabus</th>
+                                <th class="text-center">Sec</th>
+                                <th class="text-center">Comm</th>
+                                <th class="text-center">Comp</th>
+                                <th class="text-center">Hybrid</th>
+                                <th class="text-center pe-3">Total Hrs</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in result.year_breakdown %}
+                            <tr>
+                                <td class="ps-3 fw-semibold">
+                                    {{ row.cohort }} <span class="text-muted small fw-normal">(S{{ row.semester
+                                        }})</span>
+                                </td>
+                                <td class="small text-muted">{{ row.syllabus }}</td>
+                                <td class="text-center fw-semibold">{{ row.sections }}</td>
+                                <td class="text-center">{{ row.commerce_hrs }}</td>
+                                <td class="text-center">{{ row.computer_hrs }}</td>
+                                <td class="text-center">{{ row.hybrid_hrs }}</td>
+                                <td class="text-center pe-3 fw-bold text-primary">{{ row.total_faculty_hrs }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-4">No active cohorts in this scenario.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        {% if result.year_breakdown %}
+                        <tfoot>
+                            <tr class="cohort-total-row">
+                                <td class="ps-3" colspan="2">Total Projected Demand</td>
+                                <td class="text-center">{{ tot.sections }}</td>
+                                <td class="text-center">{{ tot.comm }}</td>
+                                <td class="text-center">{{ tot.comp }}</td>
+                                <td class="text-center">{{ tot.hyb }}</td>
+                                <td class="text-center pe-3 text-primary">{{ tot.total }}</td>
+                            </tr>
+                        </tfoot>
+                        {% endif %}
+                    </table>
+                </div>
             </div>
         </div>
     </div>
 
     <!-- 4-Year Multi-Year Rollout Table -->
     <div class="col-lg-6">
-        <div class="card-soft p-4 h-100">
-            <h5 class="fw-bold mb-3">Multi-Year Expansion Staffing Plan</h5>
-            <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Academic Yr</th>
-                            <th>UG Sections</th>
-                            <th class="text-center">Comm Hires</th>
-                            <th class="text-center">Comp Hires</th>
-                            <th class="text-center">Total Hires</th>
-                            <th class="text-center">Lab Rooms</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for y in rollout %}
-                        <tr>
-                            <td class="fw-bold">{{ y.academic_year }}</td>
-                            <td class="small text-muted">{{ y.ug_sections }}</td>
-                            <td class="text-center"><span class="badge badge-stream-commerce rounded-pill px-2">+{{
-                                    y.commerce_hires }}</span></td>
-                            <td class="text-center"><span class="badge badge-stream-computer rounded-pill px-2">+{{
-                                    y.computer_hires }}</span></td>
-                            <td class="text-center fw-bold">+{{ y.total_hires }}</td>
-                            <td class="text-center">{{ y.recommended_labs }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+        <div class="card-soft h-100">
+            <div class="card-soft-header">
+                <div>
+                    <h2 class="section-title">
+                        <i class="bi bi-calendar-range text-success"></i>
+                        <span>Multi-Year Expansion Staffing Plan</span>
+                    </h2>
+                    <div class="small text-muted mt-1">Year-by-year hiring and computer lab room roadmap</div>
+                </div>
+                <span class="badge rounded-pill bg-success-subtle text-success px-3 py-2">{{ rollout|length }}-Year
+                    Plan</span>
+            </div>
+
+            <div class="card-soft-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Academic Year</th>
+                                <th>UG Sections</th>
+                                <th class="text-center">Comm Hires</th>
+                                <th class="text-center">Comp Hires</th>
+                                <th class="text-center">Total Hires</th>
+                                <th class="text-center pe-3">Lab Rooms</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for y in rollout %}
+                            <tr>
+                                <td class="ps-3 fw-bold">{{ y.academic_year }}</td>
+                                <td class="small text-muted">{{ y.ug_sections }}</td>
+                                <td class="text-center">
+                                    <span class="badge badge-stream-commerce rounded-pill px-2">+{{ y.commerce_hires
+                                        }}</span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge badge-stream-computer rounded-pill px-2">+{{ y.computer_hires
+                                        }}</span>
+                                </td>
+                                <td class="text-center fw-bold">+{{ y.total_hires }}</td>
+                                <td class="text-center pe-3 fw-semibold">{{ y.recommended_labs }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center text-muted py-4">No rollout data available.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
@@ -270,63 +462,146 @@
 <script id="predictorChartData" type="application/json">{{ chart_payload | tojson }}</script>
 
 <script>
-    const chartData = JSON.parse(document.getElementById('predictorChartData').textContent);
+    (function () {
+        // Hydrate utilization meters without inline Jinja styles
+        document.querySelectorAll(".util-meter-fill[data-pct]").forEach(function (el) {
+            el.style.width = `${el.dataset.pct}%`;
+        });
 
-    // Chart 1: Stream Demand vs Supply
-    new Chart(document.getElementById('streamChart'), {
-        type: 'bar',
-        data: {
-            labels: ['Commerce Stream', 'Computer Stream'],
-            datasets: [
-                {
-                    label: 'Current Faculty Capacity (Hrs)',
-                    data: chartData.supply,
-                    backgroundColor: '#93c5fd',
-                    borderRadius: 8
-                },
-                {
-                    label: 'Projected Demand (Hrs)',
-                    data: chartData.demand,
-                    backgroundColor: '#1e3a8a',
-                    borderRadius: 8
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            plugins: { legend: { position: 'bottom' } },
-            scales: { y: { beginAtZero: true } }
+        const chartData = JSON.parse(document.getElementById("predictorChartData").textContent);
+
+        function getThemePalette() {
+            const isDark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+            return {
+                text: isDark ? "#cbd5e1" : "#475569",
+                grid: isDark ? "rgba(148, 163, 184, 0.14)" : "rgba(148, 163, 184, 0.24)",
+                supplyBar: isDark ? "#38bdf8" : "#93c5fd",
+                demandBar: isDark ? "#2563eb" : "#14346b",
+                commBar: "#3b82f6",
+                compBar: "#10b981",
+                tooltipBg: isDark ? "#0f172a" : "#0f254c",
+            };
         }
-    });
 
-    // Chart 2: 4-Year Rollout Additional Hires
-    new Chart(document.getElementById('rolloutChart'), {
-        type: 'bar',
-        data: {
-            labels: chartData.rolloutLabels,
-            datasets: [
-                {
-                    label: 'Commerce Hires Needed',
-                    data: chartData.commHires,
-                    backgroundColor: '#3b82f6',
-                    borderRadius: 6
+        const initial = getThemePalette();
+
+        const streamChart = new Chart(document.getElementById("streamChart"), {
+            type: "bar",
+            data: {
+                labels: ["Commerce Stream", "Computer Stream"],
+                datasets: [
+                    {
+                        label: "Current Faculty Capacity (Hrs)",
+                        data: chartData.supply,
+                        backgroundColor: initial.supplyBar,
+                        borderRadius: 8,
+                        maxBarThickness: 54,
+                    },
+                    {
+                        label: "Projected Demand (Hrs)",
+                        data: chartData.demand,
+                        backgroundColor: initial.demandBar,
+                        borderRadius: 8,
+                        maxBarThickness: 54,
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: "bottom",
+                        labels: { color: initial.text, usePointStyle: true, padding: 16 },
+                    },
+                    tooltip: { backgroundColor: initial.tooltipBg, padding: 10 },
                 },
-                {
-                    label: 'Computer Hires Needed',
-                    data: chartData.compHires,
-                    backgroundColor: '#10b981',
-                    borderRadius: 6
+                scales: {
+                    x: {
+                        ticks: { color: initial.text, font: { weight: "600" } },
+                        grid: { display: false },
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: { color: initial.text, precision: 0 },
+                        grid: { color: initial.grid },
+                    },
+                },
+            },
+        });
+
+        const rolloutChart = new Chart(document.getElementById("rolloutChart"), {
+            type: "bar",
+            data: {
+                labels: chartData.rolloutLabels,
+                datasets: [
+                    {
+                        label: "Commerce Hires Needed",
+                        data: chartData.commHires,
+                        backgroundColor: initial.commBar,
+                        borderRadius: 6,
+                        maxBarThickness: 54,
+                    },
+                    {
+                        label: "Computer Hires Needed",
+                        data: chartData.compHires,
+                        backgroundColor: initial.compBar,
+                        borderRadius: 6,
+                        maxBarThickness: 54,
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: "bottom",
+                        labels: { color: initial.text, usePointStyle: true, padding: 16 },
+                    },
+                    tooltip: { backgroundColor: initial.tooltipBg, padding: 10 },
+                },
+                scales: {
+                    x: {
+                        stacked: true,
+                        ticks: { color: initial.text, font: { weight: "600" } },
+                        grid: { display: false },
+                    },
+                    y: {
+                        stacked: true,
+                        beginAtZero: true,
+                        ticks: { color: initial.text, stepSize: 1, precision: 0 },
+                        grid: { color: initial.grid },
+                    },
+                },
+            },
+        });
+
+        function applyChartTheme() {
+            const p = getThemePalette();
+
+            streamChart.data.datasets[0].backgroundColor = p.supplyBar;
+            streamChart.data.datasets[1].backgroundColor = p.demandBar;
+
+            [streamChart, rolloutChart].forEach(function (chart) {
+                chart.options.plugins.legend.labels.color = p.text;
+                chart.options.plugins.tooltip.backgroundColor = p.tooltipBg;
+                chart.options.scales.x.ticks.color = p.text;
+                chart.options.scales.y.ticks.color = p.text;
+                chart.options.scales.y.grid.color = p.grid;
+                chart.update();
+            });
+        }
+
+        const observer = new MutationObserver(function (mutations) {
+            for (const m of mutations) {
+                if (m.attributeName === "data-bs-theme") {
+                    applyChartTheme();
+                    break;
                 }
-            ]
-        },
-        options: {
-            responsive: true,
-            plugins: { legend: { position: 'bottom' } },
-            scales: {
-                x: { stacked: true },
-                y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } }
             }
-        }
-    });
+        });
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme"] });
+    })();
 </script>
 {% endblock %}

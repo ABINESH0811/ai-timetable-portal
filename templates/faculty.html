@@ -1,193 +1,417 @@
 {% extends "base.html" %}
-{% block title %}Faculty & External Duties{% endblock %}
+{% block title %}Faculty &amp; External Duties{% endblock %}
+
+{% block head_extra %}
+<style>
+  .subform-surface {
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+
+  .roster-table td {
+    padding-top: 0.52rem;
+    padding-bottom: 0.52rem;
+  }
+
+  .roster-row-inactive {
+    opacity: 0.68;
+  }
+
+  .duty-scroll-wrap {
+    max-height: 440px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+  }
+
+  .duty-slot-badge {
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    background-color: var(--navy-soft);
+    color: var(--heading);
+    border: 1px solid var(--navy-border);
+    border-radius: 6px;
+    padding: 0.22rem 0.5rem;
+    display: inline-block;
+    min-width: 44px;
+    text-align: center;
+  }
+
+  .roster-search-input {
+    min-width: 200px;
+  }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+{% set ns = namespace(active=0, commerce=0, computer=0, hybrid=0, capacity=0) %}
+{% for f in staff %}
+{% if f.is_active %}
+{% set ns.active = ns.active + 1 %}
+{% set ns.capacity = ns.capacity + (f.max_hours or 0) %}
+{% if f.stream == 'Commerce' %}
+{% set ns.commerce = ns.commerce + 1 %}
+{% elif f.stream == 'Computer' %}
+{% set ns.computer = ns.computer + 1 %}
+{% elif f.stream == 'Hybrid' %}
+{% set ns.hybrid = ns.hybrid + 1 %}
+{% endif %}
+{% endif %}
+{% endfor %}
+
+<!-- Page Header -->
+<div class="page-header">
   <div>
-    <h3 class="fw-bold mb-1" style="color: var(--navy);">Faculty Roster &amp; Cross-Department Duties</h3>
-    <div class="text-muted small">Manage Commerce/Computer streams, HoD reduced hour caps, and blocked BCA commitments.
+    <h1 class="page-title">Faculty Roster &amp; Cross-Department Duties</h1>
+    <p class="page-subtitle mb-0">
+      Manage Commerce, Computer, and Hybrid streams, designation hour caps, and pre-blocked external teaching
+      commitments.
+    </p>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <a href="{{ url_for('classes_setup') }}" class="btn btn-soft btn-sm px-3 py-2">
+      <i class="bi bi-grid-3x3-gap me-1"></i>Classes &amp; Pre-Lock
+    </a>
+    <a href="{{ url_for('timetable') }}" class="btn btn-navy btn-sm px-3 py-2">
+      <i class="bi bi-cpu me-1"></i>AI Timetable
+    </a>
+  </div>
+</div>
+
+<!-- Roster KPI Strip -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <div class="kpi-label">Active Faculty</div>
+          <div class="kpi-value mt-2">
+            {{ ns.active }} <span class="fs-6 fw-normal text-muted">/ {{ staff|length }}</span>
+          </div>
+          <div class="small text-muted mt-1">{{ ns.capacity }} total weekly cap hrs</div>
+        </div>
+        <span class="kpi-icon"><i class="bi bi-people"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <div class="kpi-label">Commerce Stream</div>
+          <div class="kpi-value mt-2">{{ ns.commerce }}</div>
+          <div class="small text-muted mt-1">Active Commerce faculty</div>
+        </div>
+        <span class="kpi-icon"><i class="bi bi-briefcase"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <div class="kpi-label">Computer &amp; Hybrid</div>
+          <div class="kpi-value mt-2">{{ ns.computer + ns.hybrid }}</div>
+          <div class="small text-muted mt-1">{{ ns.computer }} Computer &middot; {{ ns.hybrid }} Hybrid</div>
+        </div>
+        <span class="kpi-icon"><i class="bi bi-pc-display"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <div class="kpi-label">External Duties</div>
+          <div class="kpi-value mt-2">{{ duties|length }}</div>
+          <div class="small text-muted mt-1">Pre-blocked solver slots</div>
+        </div>
+        <span class="kpi-icon"><i class="bi bi-shield-lock"></i></span>
+      </div>
     </div>
   </div>
 </div>
 
-<!-- Add New Faculty -->
-<div class="card-soft p-4 mb-4">
-  <h6 class="fw-bold mb-3"><i class="bi bi-person-plus text-primary me-2"></i>Add Faculty Member</h6>
-  <form method="POST" class="row g-2 align-items-end">
-    <input type="hidden" name="action" value="add_faculty">
-    <div class="col-md-1">
-      <label class="form-label small fw-semibold">Initials</label>
-      <input type="text" name="initials" class="form-control form-control-sm" placeholder="e.g. AK" required>
-    </div>
-    <div class="col-md-4">
-      <label class="form-label small fw-semibold">Full Name</label>
-      <input type="text" name="name" class="form-control form-control-sm" placeholder="Dr. / Mr. / Ms. Full Name"
-        required>
-    </div>
-    <div class="col-md-2">
-      <label class="form-label small fw-semibold">Designation</label>
-      <select name="designation" class="form-select form-select-sm" id="addDesig">
-        <option value="Assistant Professor">Assistant Professor</option>
-        <option value="Associate Professor">Associate Professor</option>
-        <option value="Professor">Professor</option>
-        <option value="HoD">HoD</option>
-      </select>
-    </div>
-    <div class="col-md-2">
-      <label class="form-label small fw-semibold">Primary Stream</label>
-      <select name="stream" class="form-select form-select-sm">
-        <option value="Commerce">Commerce</option>
-        <option value="Computer">Computer</option>
-        <option value="Hybrid">Hybrid</option>
-      </select>
-    </div>
-    <div class="col-md-1">
-      <label class="form-label small fw-semibold">Max Hrs</label>
-      <input type="number" name="max_hours" id="addMaxHrs" class="form-control form-control-sm" value="18" min="6"
-        max="24" required>
-    </div>
-    <div class="col-md-2">
-      <button type="submit" class="btn btn-navy btn-sm w-100 py-2">Add Staff</button>
-    </div>
-  </form>
+<!-- Add New Faculty Card -->
+<div class="card-soft mb-4">
+  <div class="card-soft-header">
+    <h2 class="section-title">
+      <i class="bi bi-person-plus-fill text-primary"></i>
+      <span>Add Faculty Member</span>
+    </h2>
+    <span class="small text-muted">Workload caps auto-adjust by designation and remain editable</span>
+  </div>
+
+  <div class="card-soft-body">
+    <form method="POST" class="row g-3 align-items-end">
+      <input type="hidden" name="action" value="add_faculty">
+
+      <div class="col-6 col-md-2 col-xl-1">
+        <label class="form-label" for="addInitials">Initials</label>
+        <input type="text" id="addInitials" name="initials" class="form-control form-control-sm" placeholder="Initials"
+          required>
+      </div>
+
+      <div class="col-md-4 col-xl-4">
+        <label class="form-label" for="addFullName">Full Name</label>
+        <input type="text" id="addFullName" name="name" class="form-control form-control-sm"
+          placeholder="Enter full name with title" required>
+      </div>
+
+      <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label" for="addDesig">Designation</label>
+        <select name="designation" class="form-select form-select-sm" id="addDesig">
+          <option value="Assistant Professor">Assistant Professor</option>
+          <option value="Associate Professor">Associate Professor</option>
+          <option value="Professor">Professor</option>
+          <option value="HoD">HoD</option>
+        </select>
+      </div>
+
+      <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label" for="addStream">Primary Stream</label>
+        <select name="stream" id="addStream" class="form-select form-select-sm">
+          <option value="Commerce">Commerce</option>
+          <option value="Computer">Computer</option>
+          <option value="Hybrid">Hybrid</option>
+        </select>
+      </div>
+
+      <div class="col-6 col-md-2 col-xl-1">
+        <label class="form-label" for="addMaxHrs">Max Hrs</label>
+        <input type="number" name="max_hours" id="addMaxHrs" class="form-control form-control-sm text-center" value="18"
+          min="6" max="24" required>
+      </div>
+
+      <div class="col-6 col-md-3 col-xl-2">
+        <button type="submit" class="btn btn-navy btn-sm w-100 py-2">
+          <i class="bi bi-plus-lg me-1"></i>Add Staff
+        </button>
+      </div>
+    </form>
+  </div>
 </div>
 
+<!-- Main Workspace: Staff Roster (Left) + Cross-Department Duties (Right) -->
 <div class="row g-4">
-  <!-- Faculty Table -->
+  <!-- Department Staff Roster -->
   <div class="col-lg-8">
-    <div class="card-soft p-4">
-      <h5 class="fw-bold mb-3">Department Staff ({{ staff|length }})</h5>
-      <div class="table-responsive">
-        <table class="table table-sm align-middle">
-          <thead class="table-light">
-            <tr>
-              <th>Initials</th>
-              <th>Name</th>
-              <th>Designation</th>
-              <th>Stream</th>
-              <th style="width: 75px;">Cap</th>
-              <th class="text-center">Active</th>
-              <th class="text-end">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for f in staff %}
-            <tr>
-              <form method="POST">
-                <input type="hidden" name="action" value="update_faculty">
-                <input type="hidden" name="faculty_id" value="{{ f.id }}">
-                <td><span class="badge bg-primary-subtle text-primary fw-bold">{{ f.initials }}</span></td>
-                <td><input type="text" name="name" class="form-control form-control-sm" value="{{ f.name }}"></td>
+    <div class="card-soft h-100">
+      <div class="card-soft-header">
+        <div>
+          <h2 class="section-title">
+            <i class="bi bi-person-lines-fill text-primary"></i>
+            <span>Department Staff</span>
+            <span class="badge rounded-pill bg-primary-subtle text-primary fs-6 ms-1">{{ staff|length }}</span>
+          </h2>
+          <div class="small text-muted mt-1">Edit name, designation, stream, workload cap, or active status inline.
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <input type="search" id="staffSearchInput" class="form-control form-control-sm roster-search-input"
+            placeholder="Search by name or initials" aria-label="Search faculty">
+          <select id="staffStreamFilter" class="form-select form-select-sm" style="width: auto;"
+            aria-label="Filter by stream">
+            <option value="all">All Streams</option>
+            <option value="Commerce">Commerce</option>
+            <option value="Computer">Computer</option>
+            <option value="Hybrid">Hybrid</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card-soft-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover roster-table align-middle mb-0" id="facultyRosterTable">
+            <thead>
+              <tr>
+                <th class="ps-3" style="width: 72px;">Initials</th>
+                <th style="min-width: 175px;">Name</th>
+                <th style="min-width: 155px;">Designation</th>
+                <th style="min-width: 118px;">Stream</th>
+                <th class="text-center" style="width: 78px;">Cap</th>
+                <th class="text-center" style="width: 68px;">Active</th>
+                <th class="text-end pe-3" style="width: 92px;">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for f in staff %}
+              <tr class="roster-row {% if not f.is_active %}roster-row-inactive{% endif %}"
+                data-search="{{ (f.initials ~ ' ' ~ f.name)|lower }}" data-stream="{{ f.stream }}">
+                <td class="ps-3">
+                  <form id="fac-form-{{ f.id }}" method="POST" class="d-none">
+                    <input type="hidden" name="action" value="update_faculty">
+                    <input type="hidden" name="faculty_id" value="{{ f.id }}">
+                  </form>
+                  <span class="badge bg-primary-subtle text-primary fw-bold px-2 py-1">{{ f.initials }}</span>
+                </td>
                 <td>
-                  <select name="designation" class="form-select form-select-sm">
+                  <input type="text" name="name" form="fac-form-{{ f.id }}" class="form-control form-control-sm"
+                    value="{{ f.name }}" aria-label="Full name for {{ f.initials }}">
+                </td>
+                <td>
+                  <select name="designation" form="fac-form-{{ f.id }}" class="form-select form-select-sm"
+                    aria-label="Designation for {{ f.initials }}">
                     {% for d in ['HoD', 'Professor', 'Associate Professor', 'Assistant Professor'] %}
                     <option value="{{ d }}" {% if f.designation==d %}selected{% endif %}>{{ d }}</option>
                     {% endfor %}
                   </select>
                 </td>
                 <td>
-                  <select name="stream" class="form-select form-select-sm">
+                  <select name="stream" form="fac-form-{{ f.id }}" class="form-select form-select-sm"
+                    aria-label="Stream for {{ f.initials }}">
                     {% for st in ['Commerce', 'Computer', 'Hybrid'] %}
                     <option value="{{ st }}" {% if f.stream==st %}selected{% endif %}>{{ st }}</option>
                     {% endfor %}
                   </select>
                 </td>
-                <td><input type="number" name="max_hours" class="form-control form-control-sm" value="{{ f.max_hours }}"
-                    min="6" max="24"></td>
+                <td>
+                  <input type="number" name="max_hours" form="fac-form-{{ f.id }}"
+                    class="form-control form-control-sm text-center" value="{{ f.max_hours }}" min="6" max="24"
+                    aria-label="Max hours for {{ f.initials }}">
+                </td>
                 <td class="text-center">
-                  <input type="checkbox" name="is_active" class="form-check-input" {% if f.is_active %}checked{% endif
-                    %}>
+                  <input type="checkbox" name="is_active" form="fac-form-{{ f.id }}" class="form-check-input" {% if
+                    f.is_active %}checked{% endif %} aria-label="Active status for {{ f.initials }}">
                 </td>
-                <td class="text-end">
-                  <button type="submit" class="btn btn-sm btn-soft py-0 px-2">Update</button>
+                <td class="text-end pe-3">
+                  <button type="submit" form="fac-form-{{ f.id }}" class="btn btn-sm btn-soft py-1 px-2">
+                    Update
+                  </button>
                 </td>
-              </form>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="7" class="text-center text-muted py-4">
+                  No faculty records added yet. Use the form above to add department staff.
+                </td>
+              </tr>
+              {% endfor %}
+              <tr id="rosterEmptyFilterRow" class="d-none">
+                <td colspan="7" class="text-center text-muted py-4">
+                  <i class="bi bi-search d-block fs-5 mb-1 opacity-50"></i>
+                  No faculty members match the current search or stream filter.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- Cross-Department BCA Duties -->
+  <!-- Cross-Department External Duties -->
   <div class="col-lg-4">
-    <div class="card-soft p-4">
-      <h5 class="fw-bold mb-1">Cross-Department Duties</h5>
-      <div class="small text-muted mb-3">Block external slots (like BCA Theory / BCA Lab) so the AI solver never
-        double-books these staff.</div>
+    <div class="card-soft h-100 d-flex flex-column">
+      <div class="card-soft-header">
+        <div>
+          <h2 class="section-title">
+            <i class="bi bi-calendar-x text-primary"></i>
+            <span>Cross-Department Duties</span>
+          </h2>
+          <div class="small text-muted mt-1">
+            Block external periods so the solver never double-books assigned faculty.
+          </div>
+        </div>
+        <span class="badge rounded-pill bg-secondary-subtle text-body px-2">{{ duties|length }}</span>
+      </div>
 
-      <form method="POST" class="row g-2 mb-4 pb-3 border-bottom">
-        <input type="hidden" name="action" value="add_duty">
-        <input type="hidden" name="academic_year" value="2026-27">
-        <input type="hidden" name="semester_type" value="EVEN">
-        <div class="col-6">
-          <label class="form-label small fw-semibold">Faculty</label>
-          <select name="faculty_id" class="form-select form-select-sm">
-            {% for f in staff %}
-            <option value="{{ f.id }}">{{ f.initials }} — {{ f.name }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="col-3">
-          <label class="form-label small fw-semibold">Day</label>
-          <select name="day_order" class="form-select form-select-sm">
-            {% for lbl in day_labels %}
-            <option value="{{ loop.index0 }}">{{ lbl }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="col-3">
-          <label class="form-label small fw-semibold">Hour</label>
-          <select name="hour_slot" class="form-select form-select-sm">
-            {% for h in [1,2,3,4,5] %}
-            <option value="{{ h }}">H{{ h }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="col-8">
-          <input type="text" name="label" class="form-control form-control-sm" placeholder="e.g. BCA Lab (BCA A)"
-            required>
-        </div>
-        <div class="col-4">
-          <button type="submit" class="btn btn-navy btn-sm w-100">Block Slot</button>
-        </div>
-      </form>
+      <div class="card-soft-body d-flex flex-column flex-grow-1">
+        <div class="subform-surface p-3 mb-3">
+          <form method="POST" class="row g-2 align-items-end">
+            <input type="hidden" name="action" value="add_duty">
+            <input type="hidden" name="academic_year" value="2026-27">
+            <input type="hidden" name="semester_type" value="EVEN">
 
-      <div class="table-responsive" style="max-height: 430px; overflow-y: auto;">
-        <table class="table table-sm align-middle mb-0">
-          <thead class="table-light sticky-top">
-            <tr>
-              <th>Staff</th>
-              <th>Slot</th>
-              <th>Duty</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for d in duties %}
-            <tr>
-              <td class="fw-bold small">{{ d.faculty.initials }}</td>
-              <td class="small"><span class="badge bg-light text-dark border">{{ day_labels[d.day_order] }}{{
-                  d.hour_slot }}</span></td>
-              <td class="small">{{ d.label }}</td>
-              <td class="text-end">
-                <form method="POST">
-                  <input type="hidden" name="action" value="delete_duty">
-                  <input type="hidden" name="duty_id" value="{{ d.id }}">
-                  <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="Remove">
-                    <i class="bi bi-x-circle"></i>
-                  </button>
-                </form>
-              </td>
-            </tr>
-            {% else %}
-            <tr>
-              <td colspan="4" class="text-muted small text-center">No external duties blocked.</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+            <div class="col-12">
+              <label class="form-label" for="dutyFacultySelect">Faculty Member</label>
+              <select name="faculty_id" id="dutyFacultySelect" class="form-select form-select-sm">
+                {% for f in staff %}
+                <option value="{{ f.id }}">{{ f.initials }} — {{ f.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-6">
+              <label class="form-label" for="dutyDaySelect">Day Order</label>
+              <select name="day_order" id="dutyDaySelect" class="form-select form-select-sm">
+                {% for lbl in day_labels %}
+                <option value="{{ loop.index0 }}">Day {{ lbl }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-6">
+              <label class="form-label" for="dutyHourSelect">Hour Slot</label>
+              <select name="hour_slot" id="dutyHourSelect" class="form-select form-select-sm">
+                {% for h in [1,2,3,4,5] %}
+                <option value="{{ h }}">Hour {{ h }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label" for="dutyLabelInput">Duty Description</label>
+              <input type="text" id="dutyLabelInput" name="label" class="form-control form-control-sm"
+                placeholder="Enter external class or lab duty" required>
+            </div>
+
+            <div class="col-12 mt-2">
+              <button type="submit" class="btn btn-navy btn-sm w-100 py-2">
+                <i class="bi bi-lock-fill me-1"></i>Block External Slot
+              </button>
+            </div>
+          </form>
+        </div>
+
+        {% if duties %}
+        <div class="duty-scroll-wrap flex-grow-1">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="sticky-top">
+              <tr>
+                <th class="ps-2">Staff</th>
+                <th>Slot</th>
+                <th>Duty</th>
+                <th class="text-end pe-2" style="width: 44px;"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for d in duties %}
+              <tr>
+                <td class="ps-2">
+                  <span class="badge bg-primary-subtle text-primary fw-bold">{{ d.faculty.initials }}</span>
+                </td>
+                <td>
+                  <span class="duty-slot-badge">{{ day_labels[d.day_order] }}{{ d.hour_slot }}</span>
+                </td>
+                <td class="small">{{ d.label }}</td>
+                <td class="text-end pe-2">
+                  <form method="POST">
+                    <input type="hidden" name="action" value="delete_duty">
+                    <input type="hidden" name="duty_id" value="{{ d.id }}">
+                    <button type="submit" class="btn btn-sm btn-link text-danger p-1" title="Remove blocked duty"
+                      aria-label="Remove {{ d.label }} for {{ d.faculty.initials }}">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="empty-state py-4 flex-grow-1 d-flex flex-column justify-content-center">
+          <i class="bi bi-calendar-check fs-3 d-block mb-1 opacity-50"></i>
+          <div class="small">No external duties blocked for this cycle.</div>
+        </div>
+        {% endif %}
       </div>
     </div>
   </div>
@@ -196,13 +420,42 @@
 
 {% block scripts %}
 <script>
-  document.getElementById('addDesig')?.addEventListener('change', function () {
-    const cap = document.getElementById('addMaxHrs');
-    if (this.value === 'HoD' || this.value === 'Professor' || this.value === 'Associate Professor') {
+  document.getElementById("addDesig")?.addEventListener("change", function () {
+    const cap = document.getElementById("addMaxHrs");
+    if (!cap) return;
+    if (this.value === "HoD" || this.value === "Professor" || this.value === "Associate Professor") {
       cap.value = 14;
     } else {
       cap.value = 18;
     }
   });
+
+  (function () {
+    const searchInput = document.getElementById("staffSearchInput");
+    const streamFilter = document.getElementById("staffStreamFilter");
+    const rows = document.querySelectorAll("#facultyRosterTable tbody tr.roster-row");
+    const emptyRow = document.getElementById("rosterEmptyFilterRow");
+
+    function filterRoster() {
+      const q = (searchInput?.value || "").trim().toLowerCase();
+      const stream = streamFilter?.value || "all";
+      let visible = 0;
+
+      rows.forEach(tr => {
+        const text = tr.dataset.search || "";
+        const rowStream = tr.dataset.stream || "";
+        const match = (!q || text.includes(q)) && (stream === "all" || rowStream === stream);
+        tr.classList.toggle("d-none", !match);
+        if (match) visible++;
+      });
+
+      if (emptyRow) {
+        emptyRow.classList.toggle("d-none", visible > 0 || rows.length === 0);
+      }
+    }
+
+    searchInput?.addEventListener("input", filterRoster);
+    streamFilter?.addEventListener("change", filterRoster);
+  })();
 </script>
 {% endblock %}

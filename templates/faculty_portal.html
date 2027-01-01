@@ -1,81 +1,217 @@
 {% extends "base.html" %}
 {% block title %}Faculty Portal | {{ faculty.name }}{% endblock %}
 
+{% block head_extra %}
+<style>
+    .faculty-id-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.42rem 0.85rem;
+        border-radius: 999px;
+        background-color: var(--bg-subtle);
+        border: 1px solid var(--border);
+        color: var(--ink-secondary);
+        font-size: 0.8125rem;
+        font-weight: 500;
+    }
+
+    .slot-spotlight-card {
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 0.9rem 1rem;
+        height: 100%;
+        background-color: var(--bg-subtle);
+        transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .slot-spotlight-card.is-filled {
+        background-color: var(--navy-soft);
+        border-color: var(--navy-border);
+    }
+
+    .slot-spotlight-card:hover {
+        border-color: var(--navy-border);
+    }
+
+    .faculty-matrix-table {
+        table-layout: fixed;
+        min-width: 680px;
+        border-collapse: separate;
+        border-spacing: 0;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        overflow: hidden;
+    }
+
+    .faculty-matrix-table thead th {
+        text-align: center;
+        padding: 0.68rem 0.5rem;
+    }
+
+    .faculty-matrix-table tbody td {
+        padding: 0.62rem 0.5rem;
+        border-color: var(--border);
+        background-color: var(--bg-card);
+    }
+
+    .faculty-matrix-table tbody tr.is-selected-day td {
+        background-color: var(--navy-soft);
+    }
+
+    .faculty-matrix-table tbody td.day-label-cell {
+        font-weight: 700;
+        color: var(--heading);
+        background-color: var(--bg-subtle);
+    }
+
+    .faculty-matrix-table tbody tr.is-selected-day td.day-label-cell {
+        background-color: var(--navy);
+        color: #ffffff;
+    }
+
+    .approved-entry-item {
+        padding: 0.72rem 0.82rem;
+        border-radius: var(--radius-xs);
+        border: 1px solid var(--border);
+        background-color: var(--bg-subtle);
+        font-size: 0.825rem;
+    }
+
+    .search-results-surface {
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        background-color: var(--bg-subtle);
+        padding: 1rem;
+    }
+
+    .search-results-surface .table-responsive {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-xs);
+    }
+
+    .req-tabs-bar {
+        padding: 0.35rem;
+        background-color: var(--bg-subtle);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+    }
+
+    .day-switcher .btn {
+        font-size: 0.8rem;
+        padding: 0.35rem 0.72rem;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<!-- Page Header -->
+<div class="page-header">
     <div>
-        <h3 class="fw-bold mb-1" style="color: var(--navy);">
-            Welcome, {{ faculty.name }}
-            <span class="badge bg-primary-subtle text-primary fs-6 align-middle ms-1">{{ faculty.initials }}</span>
-        </h3>
-        <div class="text-muted small">
-            {{ faculty.designation }} &middot; Faculty ID: <strong>{{ faculty.faculty_id or '—' }}</strong>
-            &middot; Shift II Academic Timetable &amp; HOD Request Desk
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <h1 class="page-title">{{ faculty.name }}</h1>
+            <span class="badge rounded-pill bg-primary-subtle text-primary px-3 py-1 fs-6">{{ faculty.initials }}</span>
         </div>
+        <p class="page-subtitle mb-0">
+            {{ faculty.designation }} &middot; Faculty ID: <strong class="text-body">{{ faculty.faculty_id or '—'
+                }}</strong>
+            &middot; Shift II Academic Timetable &amp; Request Desk
+        </p>
     </div>
-    <div class="d-flex align-items-center gap-2">
-        <span class="badge rounded-pill bg-light text-dark border px-3 py-2">
-            <i class="bi bi-envelope text-primary me-1"></i>{{ faculty.email or 'No email linked' }}
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="faculty-id-chip">
+            <i class="bi bi-envelope text-primary"></i>
+            <span>{{ faculty.email or 'No email linked' }}</span>
         </span>
     </div>
 </div>
 
 {% if pending_incoming_count is defined and pending_incoming_count > 0 %}
-<div
-    class="alert alert-info border-0 shadow-sm rounded-3 d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-    <div>
-        <i class="bi bi-bell-fill text-primary me-2"></i>
-        <strong>{{ pending_incoming_count }} pending exchange / substitution request(s)</strong> involve you as the
-        concerned faculty (awaiting HOD review).
+<div class="alert alert-info border-0 shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-bell-fill text-primary fs-5"></i>
+        <span>
+            <strong>{{ pending_incoming_count }} pending exchange / substitution request(s)</strong> involve you as the
+            concerned faculty and await HOD review.
+        </span>
     </div>
-    <a href="#incomingRequestsCard" class="btn btn-sm btn-navy rounded-pill px-3">View Requests</a>
+    <a href="#incomingRequestsCard" class="btn btn-sm btn-navy px-3">View Requests</a>
 </div>
 {% endif %}
 
-<!-- KPI Summary Cards -->
+<!-- KPI Summary Strip -->
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
+    <div class="col-6 col-lg-3">
         <div class="kpi-card">
-            <div class="kpi-label">Cycle Workload</div>
-            <div class="kpi-value mt-1 text-primary">{{ assigned_hours }} / {{ faculty.max_hours }}</div>
-            <div class="small text-muted mt-1">Assigned hrs per 6-day cycle</div>
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="kpi-label">Cycle Workload</div>
+                    <div class="kpi-value mt-2">{{ assigned_hours }} <span class="fs-6 fw-semibold text-muted">/ {{
+                            faculty.max_hours }}</span></div>
+                    <div class="small text-muted mt-1">Assigned hrs per 6-day cycle</div>
+                </div>
+                <span class="kpi-icon"><i class="bi bi-clock"></i></span>
+            </div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
+
+    <div class="col-6 col-lg-3">
         <div class="kpi-card">
-            <div class="kpi-label">Pending HOD Approval</div>
-            <div class="kpi-value mt-1 text-warning">{{ pending_count }}</div>
-            <div class="small text-muted mt-1">Awaiting HOD review</div>
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="kpi-label">Pending HOD Review</div>
+                    <div class="kpi-value mt-2 text-warning">{{ pending_count }}</div>
+                    <div class="small text-muted mt-1">Submitted requests awaiting action</div>
+                </div>
+                <span class="kpi-icon text-warning"><i class="bi bi-hourglass-split"></i></span>
+            </div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
+
+    <div class="col-6 col-lg-3">
         <div class="kpi-card">
-            <div class="kpi-label">Approved Requests</div>
-            <div class="kpi-value mt-1 text-success">{{ approved_count }}</div>
-            <div class="small text-muted mt-1">Cleared by HOD</div>
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="kpi-label">Approved Requests</div>
+                    <div class="kpi-value mt-2 text-success">{{ approved_count }}</div>
+                    <div class="small text-muted mt-1">Cleared by HOD</div>
+                </div>
+                <span class="kpi-icon text-success"><i class="bi bi-check2-circle"></i></span>
+            </div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
+
+    <div class="col-6 col-lg-3">
         <div class="kpi-card">
-            <div class="kpi-label">Partner Requests</div>
-            <div class="kpi-value mt-1">{{ incoming_requests|length }}</div>
-            <div class="small text-muted mt-1">Exchanges / subs involving you</div>
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="kpi-label">Partner Requests</div>
+                    <div class="kpi-value mt-2">{{ incoming_requests|length }}</div>
+                    <div class="small text-muted mt-1">Exchanges &amp; subs involving you</div>
+                </div>
+                <span class="kpi-icon"><i class="bi bi-people"></i></span>
+            </div>
         </div>
     </div>
 </div>
 
-<!-- Row 1: Clean Published Timetable (Day Spotlight + Full 6x5 Cycle Matrix) -->
-<div class="card-soft p-4 mb-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<!-- Row 1: Published Timetable (Day Spotlight + Full 6x5 Cycle Matrix) -->
+<div class="card-soft mb-4">
+    <div class="card-soft-header">
         <div>
-            <h5 class="fw-bold mb-0" style="color: var(--navy);">
-                <i class="bi bi-calendar2-week text-primary me-2"></i>My Timetable (Day Order {{ selected_day }}
-                Highlighted)
-            </h5>
-            <div class="small text-muted">Select a Day Order to inspect your regular 5-hour published schedule.</div>
+            <h2 class="section-title">
+                <i class="bi bi-calendar2-week text-primary"></i>
+                <span>My Timetable &mdash; Day Order {{ selected_day }}</span>
+            </h2>
+            <div class="small text-muted mt-1">Select a Day Order to inspect your published 5-hour regular schedule.
+            </div>
         </div>
 
-        <div class="btn-group btn-group-sm" role="group" aria-label="Select Day Order">
+        <div class="btn-group day-switcher" role="group" aria-label="Select Day Order">
             {% for d in day_orders %}
             <a href="{{ url_for('faculty_portal', day=d) }}"
                 class="btn {% if selected_day == d %}btn-navy{% else %}btn-outline-secondary{% endif %}">
@@ -85,67 +221,69 @@
         </div>
     </div>
 
-    <!-- Selected Day 5-Hour Cards (Regular Schedule Only) -->
-    <div class="row g-2 mb-4">
-        {% for h in hours %}
-        {% set slot = grid[selected_day][h] %}
-        <div class="col-md">
-            <div
-                class="p-3 rounded-3 border h-100 {% if slot %}bg-primary-subtle border-primary-subtle{% else %}bg-light{% endif %}">
-                <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="badge {% if slot %}bg-primary{% else %}bg-secondary{% endif %} rounded-pill">
-                        Hour {{ h }}
-                    </span>
-                    {% if slot and slot.room %}
-                    <span class="small text-muted">{{ slot.room }}</span>
+    <div class="card-soft-body">
+        <!-- Selected Day 5-Hour Spotlight Cards -->
+        <div class="row g-2 mb-4">
+            {% for h in hours %}
+            {% set slot = grid[selected_day][h] %}
+            <div class="col-12 col-sm-6 col-md">
+                <div class="slot-spotlight-card {% if slot %}is-filled{% endif %}">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span
+                            class="badge rounded-pill {% if slot %}bg-primary{% else %}bg-secondary-subtle text-secondary-emphasis{% endif %}">
+                            Hour {{ h }}
+                        </span>
+                        {% if slot and slot.room %}
+                        <span class="small text-muted">{{ slot.room }}</span>
+                        {% endif %}
+                    </div>
+
+                    {% if slot %}
+                    <div class="fw-bold text-body">{{ slot.section or 'Assigned Class' }}</div>
+                    <div class="small text-muted mt-1">{{ slot.subject or 'Scheduled Hour' }}</div>
+                    {% else %}
+                    <div class="small text-muted pt-1">Free Hour</div>
                     {% endif %}
                 </div>
-
-                {% if slot %}
-                <div class="fw-bold text-dark mt-2">{{ slot.section or 'Assigned Class' }}</div>
-                <div class="small text-muted">{{ slot.subject or 'Scheduled Hour' }}</div>
-                {% else %}
-                <div class="small text-muted mt-2">Free Hour</div>
-                {% endif %}
             </div>
+            {% endfor %}
         </div>
-        {% endfor %}
-    </div>
 
-    <!-- Full 6x5 Cycle Matrix (Regular Schedule Only) -->
-    <div class="table-responsive">
-        <table class="table table-bordered table-sm align-middle text-center mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th style="width: 90px;">Day Order</th>
-                    {% for h in hours %}
-                    <th>Hour {{ h }}</th>
+        <!-- Full 6x5 Cycle Matrix -->
+        <div class="table-responsive">
+            <table class="table table-bordered faculty-matrix-table align-middle text-center mb-0">
+                <thead>
+                    <tr>
+                        <th style="width: 96px;">Day Order</th>
+                        {% for h in hours %}
+                        <th>Hour {{ h }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for d in day_orders %}
+                    <tr class="{% if selected_day == d %}is-selected-day{% endif %}">
+                        <td class="day-label-cell">Day {{ d }}</td>
+                        {% for h in hours %}
+                        {% set cell = grid[d][h] %}
+                        <td>
+                            {% if cell %}
+                            <div class="fw-semibold small text-body">{{ cell.section }}</div>
+                            <div class="text-muted" style="font-size: 0.75rem;">{{ cell.subject }}</div>
+                            {% else %}
+                            <span class="text-muted small">&mdash;</span>
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    </tr>
                     {% endfor %}
-                </tr>
-            </thead>
-            <tbody>
-                {% for d in day_orders %}
-                <tr class="{% if selected_day == d %}table-primary{% endif %}">
-                    <td class="fw-bold">Day {{ d }}</td>
-                    {% for h in hours %}
-                    {% set cell = grid[d][h] %}
-                    <td>
-                        {% if cell %}
-                        <div class="fw-semibold small">{{ cell.section }}</div>
-                        <div class="text-muted" style="font-size: 0.74rem;">{{ cell.subject }}</div>
-                        {% else %}
-                        <span class="text-muted small">&mdash;</span>
-                        {% endif %}
-                    </td>
-                    {% endfor %}
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
-<!-- Row 2: Separate Approved Schedule Labels (Mutual Exchange | Substitution | Leave / Permission) -->
+<!-- Row 2: Approved Schedule Adjustments (Separate Cards: Mutual Exchange | Substitution | Leave / Permission) -->
 {% set approved_exchanges = namespace(items=[]) %}
 {% set approved_subs = namespace(items=[]) %}
 {% set approved_leaves = namespace(items=[]) %}
@@ -173,642 +311,696 @@
 {% endfor %}
 
 <div class="row g-3 mb-4">
-    <!-- Label 1: Approved Mutual Hour Exchanges -->
+    <!-- Card 1: Approved Mutual Hour Exchanges -->
     <div class="col-lg-4">
-        <div class="card-soft p-3 h-100 border-top border-4 border-info">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0" style="color: var(--navy);">
-                    <i class="bi bi-arrow-left-right text-info me-2"></i>Mutual Exchange
-                </h6>
+        <div class="card-soft h-100 border-top border-4 border-info">
+            <div class="card-soft-header py-3">
+                <h3 class="section-title fs-6">
+                    <i class="bi bi-arrow-left-right text-info"></i>
+                    <span>Mutual Exchange</span>
+                </h3>
                 <span class="badge rounded-pill bg-info-subtle text-info-emphasis px-2">
                     {{ approved_exchanges.items|length }} Approved
                 </span>
             </div>
 
-            {% if approved_exchanges.items %}
-            <div class="d-flex flex-column gap-2">
-                {% for item in approved_exchanges.items %}
-                {% set r = item.req %}
-                <div class="p-2 rounded-3 border bg-light-subtle small">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="fw-bold text-dark">{{ r.request_date }}</span>
+            <div class="card-soft-body py-3">
+                {% if approved_exchanges.items %}
+                <div class="d-flex flex-column gap-2">
+                    {% for item in approved_exchanges.items %}
+                    {% set r = item.req %}
+                    <div class="approved-entry-item">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-bold text-body">{{ r.request_date }}</span>
+                            {% if item.role == 'requester' %}
+                            <span class="badge bg-info-subtle text-info-emphasis">You Requested</span>
+                            {% else %}
+                            <span class="badge bg-primary-subtle text-primary">Partner Swap</span>
+                            {% endif %}
+                        </div>
+
                         {% if item.role == 'requester' %}
-                        <span class="badge bg-info text-dark">You Requested</span>
+                        <div class="text-body">
+                            With <strong>{{ r.target_faculty.name if r.target_faculty else '—' }}</strong>
+                            {% if r.target_faculty %}<span class="text-muted">({{ r.target_faculty.initials }})</span>{%
+                            endif %}
+                        </div>
+                        <div class="text-muted mt-1">
+                            <span class="badge bg-warning-subtle text-warning-emphasis">Out</span>
+                            Day {{ r.day_order }} {{ r.hour_slot }}
+                            &rarr;
+                            <span class="badge bg-info-subtle text-info-emphasis">In</span>
+                            Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}
+                        </div>
                         {% else %}
-                        <span class="badge bg-primary-subtle text-primary">Partner Swap</span>
+                        <div class="text-body">
+                            With <strong>{{ r.requester.name }}</strong> <span class="text-muted">({{
+                                r.requester.initials }})</span>
+                        </div>
+                        <div class="text-muted mt-1">
+                            <span class="badge bg-warning-subtle text-warning-emphasis">Out</span>
+                            Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}
+                            &rarr;
+                            <span class="badge bg-info-subtle text-info-emphasis">In</span>
+                            Day {{ r.day_order }} {{ r.hour_slot }}
+                        </div>
+                        {% endif %}
+
+                        {% if r.class_section or r.subject_name %}
+                        <div class="text-muted mt-1">
+                            {{ r.class_section or '' }}{{ (' · ' + r.subject_name) if r.subject_name else '' }}
+                        </div>
+                        {% endif %}
+                        {% if r.hod_remarks %}
+                        <div class="text-muted fst-italic mt-1" style="font-size: 0.75rem;">HOD: {{ r.hod_remarks }}
+                        </div>
                         {% endif %}
                     </div>
-                    {% if item.role == 'requester' %}
-                    <div class="text-dark">
-                        With <strong>{{ r.target_faculty.name if r.target_faculty else '—' }}</strong>
-                        {% if r.target_faculty %}({{ r.target_faculty.initials }}){% endif %}
-                    </div>
-                    <div class="text-muted mt-1">
-                        <span class="badge bg-warning-subtle text-warning-emphasis">Out</span>
-                        Day {{ r.day_order }} {{ r.hour_slot }}
-                        &rarr;
-                        <span class="badge bg-info-subtle text-info-emphasis">In</span>
-                        Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}
-                    </div>
-                    {% else %}
-                    <div class="text-dark">
-                        With <strong>{{ r.requester.name }}</strong> ({{ r.requester.initials }})
-                    </div>
-                    <div class="text-muted mt-1">
-                        <span class="badge bg-warning-subtle text-warning-emphasis">Out</span>
-                        Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}
-                        &rarr;
-                        <span class="badge bg-info-subtle text-info-emphasis">In</span>
-                        Day {{ r.day_order }} {{ r.hour_slot }}
-                    </div>
-                    {% endif %}
-                    {% if r.class_section or r.subject_name %}
-                    <div class="text-muted mt-1">
-                        {{ r.class_section or '' }}{{ (' · ' + r.subject_name) if r.subject_name else '' }}
-                    </div>
-                    {% endif %}
-                    {% if r.hod_remarks %}
-                    <div class="text-muted fst-italic mt-1" style="font-size: 0.74rem;">HOD: {{ r.hod_remarks }}</div>
-                    {% endif %}
+                    {% endfor %}
                 </div>
-                {% endfor %}
+                {% else %}
+                <div class="empty-state py-4">
+                    <i class="bi bi-arrow-left-right fs-4 d-block mb-1 opacity-50"></i>
+                    <div class="small">No approved mutual hour exchanges.</div>
+                </div>
+                {% endif %}
             </div>
-            {% else %}
-            <div class="text-center text-muted small py-4">
-                <i class="bi bi-arrow-left-right fs-4 d-block mb-1 opacity-50"></i>
-                No approved mutual hour exchanges yet.
-            </div>
-            {% endif %}
         </div>
     </div>
 
-    <!-- Label 2: Approved Substitutions -->
+    <!-- Card 2: Approved Substitutions -->
     <div class="col-lg-4">
-        <div class="card-soft p-3 h-100 border-top border-4 border-success">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0" style="color: var(--navy);">
-                    <i class="bi bi-person-plus-fill text-success me-2"></i>Substitution
-                </h6>
+        <div class="card-soft h-100 border-top border-4 border-success">
+            <div class="card-soft-header py-3">
+                <h3 class="section-title fs-6">
+                    <i class="bi bi-person-plus-fill text-success"></i>
+                    <span>Substitution</span>
+                </h3>
                 <span class="badge rounded-pill bg-success-subtle text-success px-2">
                     {{ approved_subs.items|length }} Approved
                 </span>
             </div>
 
-            {% if approved_subs.items %}
-            <div class="d-flex flex-column gap-2">
-                {% for item in approved_subs.items %}
-                {% set r = item.req %}
-                <div class="p-2 rounded-3 border bg-light-subtle small">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="fw-bold text-dark">{{ r.request_date }}</span>
+            <div class="card-soft-body py-3">
+                {% if approved_subs.items %}
+                <div class="d-flex flex-column gap-2">
+                    {% for item in approved_subs.items %}
+                    {% set r = item.req %}
+                    <div class="approved-entry-item">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-bold text-body">{{ r.request_date }}</span>
+                            {% if item.role == 'partner' %}
+                            <span class="badge bg-success-subtle text-success">Substitution Duty</span>
+                            {% else %}
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis">Covered by Sub</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="fw-semibold text-body">
+                            Day {{ r.day_order }} &middot; {{ r.hour_slot }}
+                        </div>
+
                         {% if item.role == 'partner' %}
-                        <span class="badge bg-success text-white">Substitution Duty</span>
+                        <div class="text-muted mt-1">
+                            Covering for <strong class="text-body">{{ r.requester.name }}</strong> ({{
+                            r.requester.initials }})
+                        </div>
                         {% else %}
-                        <span class="badge bg-secondary text-white">Covered by Sub</span>
+                        <div class="text-muted mt-1">
+                            Substitute: <strong class="text-body">{{ r.target_faculty.name if r.target_faculty else
+                                'Assigned by HOD' }}</strong>
+                            {% if r.target_faculty %}({{ r.target_faculty.initials }}){% endif %}
+                        </div>
+                        {% endif %}
+
+                        {% if r.class_section or r.subject_name %}
+                        <div class="text-muted mt-1">
+                            {{ r.class_section or '' }}{{ (' · ' + r.subject_name) if r.subject_name else '' }}
+                        </div>
+                        {% endif %}
+                        {% if r.hod_remarks %}
+                        <div class="text-muted fst-italic mt-1" style="font-size: 0.75rem;">HOD: {{ r.hod_remarks }}
+                        </div>
                         {% endif %}
                     </div>
-                    <div class="text-dark fw-semibold">
-                        Day {{ r.day_order }} &middot; {{ r.hour_slot }}
-                    </div>
-                    {% if item.role == 'partner' %}
-                    <div class="text-muted">
-                        Covering for <strong>{{ r.requester.name }}</strong> ({{ r.requester.initials }})
-                    </div>
-                    {% else %}
-                    <div class="text-muted">
-                        Substitute: <strong>{{ r.target_faculty.name if r.target_faculty else 'Assigned by HOD'
-                            }}</strong>
-                        {% if r.target_faculty %}({{ r.target_faculty.initials }}){% endif %}
-                    </div>
-                    {% endif %}
-                    {% if r.class_section or r.subject_name %}
-                    <div class="text-muted mt-1">
-                        {{ r.class_section or '' }}{{ (' · ' + r.subject_name) if r.subject_name else '' }}
-                    </div>
-                    {% endif %}
-                    {% if r.hod_remarks %}
-                    <div class="text-muted fst-italic mt-1" style="font-size: 0.74rem;">HOD: {{ r.hod_remarks }}</div>
-                    {% endif %}
+                    {% endfor %}
                 </div>
-                {% endfor %}
+                {% else %}
+                <div class="empty-state py-4">
+                    <i class="bi bi-person-plus fs-4 d-block mb-1 opacity-50"></i>
+                    <div class="small">No approved substitutions.</div>
+                </div>
+                {% endif %}
             </div>
-            {% else %}
-            <div class="text-center text-muted small py-4">
-                <i class="bi bi-person-plus fs-4 d-block mb-1 opacity-50"></i>
-                No approved substitutions yet.
-            </div>
-            {% endif %}
         </div>
     </div>
 
-    <!-- Label 3: Approved Leave / Single-Hour Permission -->
+    <!-- Card 3: Approved Leave / Single-Hour Permission -->
     <div class="col-lg-4">
-        <div class="card-soft p-3 h-100 border-top border-4 border-danger">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0" style="color: var(--navy);">
-                    <i class="bi bi-clock-history text-danger me-2"></i>Leave / Single-Hour Permission
-                </h6>
+        <div class="card-soft h-100 border-top border-4 border-danger">
+            <div class="card-soft-header py-3">
+                <h3 class="section-title fs-6">
+                    <i class="bi bi-clock-history text-danger"></i>
+                    <span>Leave / Single-Hour Permission</span>
+                </h3>
                 <span class="badge rounded-pill bg-danger-subtle text-danger px-2">
                     {{ approved_leaves.items|length }} Approved
                 </span>
             </div>
 
-            {% if approved_leaves.items %}
-            <div class="d-flex flex-column gap-2">
-                {% for r in approved_leaves.items %}
-                <div class="p-2 rounded-3 border bg-light-subtle small">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="fw-bold text-dark">{{ r.request_date }}</span>
-                        <span class="badge bg-danger-subtle text-danger">{{ r.leave_scope or 'Permission / Leave'
-                            }}</span>
+            <div class="card-soft-body py-3">
+                {% if approved_leaves.items %}
+                <div class="d-flex flex-column gap-2">
+                    {% for r in approved_leaves.items %}
+                    <div class="approved-entry-item">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-bold text-body">{{ r.request_date }}</span>
+                            <span class="badge bg-danger-subtle text-danger">{{ r.leave_scope or 'Permission / Leave'
+                                }}</span>
+                        </div>
+                        <div class="fw-semibold text-body">
+                            Day {{ r.day_order or '—' }}{% if r.hour_slot %} &middot; {{ r.hour_slot }}{% endif %}
+                        </div>
+                        <div class="text-muted mt-1">{{ r.reason }}</div>
+                        {% if r.hod_remarks %}
+                        <div class="text-muted fst-italic mt-1" style="font-size: 0.75rem;">HOD: {{ r.hod_remarks }}
+                        </div>
+                        {% endif %}
                     </div>
-                    <div class="text-dark fw-semibold">
-                        Day {{ r.day_order or '—' }}{% if r.hour_slot %} &middot; {{ r.hour_slot }}{% endif %}
-                    </div>
-                    <div class="text-muted mt-1">{{ r.reason }}</div>
-                    {% if r.hod_remarks %}
-                    <div class="text-muted fst-italic mt-1" style="font-size: 0.74rem;">HOD: {{ r.hod_remarks }}</div>
-                    {% endif %}
+                    {% endfor %}
                 </div>
-                {% endfor %}
+                {% else %}
+                <div class="empty-state py-4">
+                    <i class="bi bi-clock-history fs-4 d-block mb-1 opacity-50"></i>
+                    <div class="small">No approved permissions or leave.</div>
+                </div>
+                {% endif %}
             </div>
-            {% else %}
-            <div class="text-center text-muted small py-4">
-                <i class="bi bi-clock-history fs-4 d-block mb-1 opacity-50"></i>
-                No approved permissions or leave yet.
-            </div>
-            {% endif %}
         </div>
     </div>
 </div>
 
 <!-- Row 3: 3-Tab Request Submission Desk -->
-<div class="card-soft p-4 mb-4" id="facultyReqDesk" data-exchange-url="{{ url_for('api_faculty_exchange_partners') }}"
+<div class="card-soft mb-4" id="facultyReqDesk" data-exchange-url="{{ url_for('api_faculty_exchange_partners') }}"
     data-sub-url="{{ url_for('api_faculty_free_substitutes') }}">
-    <div class="mb-3">
-        <h5 class="fw-bold mb-1" style="color: var(--navy);">
-            <i class="bi bi-send-check-fill text-primary me-2"></i>Submit Request to HOD &amp; Concerned Faculty
-        </h5>
-        <div class="small text-muted">
-            Search live timetable slots to pick an exchange partner or free substitute. Requests are routed to both the
-            HOD dashboard and the selected faculty member.
+    <div class="card-soft-header">
+        <div>
+            <h2 class="section-title">
+                <i class="bi bi-send-check-fill text-primary"></i>
+                <span>Submit Request to HOD &amp; Concerned Faculty</span>
+            </h2>
+            <div class="small text-muted mt-1">
+                Search live timetable slots to pick an exchange partner or free substitute. Submissions notify both the
+                HOD dashboard and the selected faculty member.
+            </div>
         </div>
     </div>
 
-    <ul class="nav nav-pills gap-2 mb-4" id="facultyReqTabs" role="tablist">
-        <li class="nav-item" role="presentation">
-            <button class="nav-link active fw-semibold" id="tab-exchange" data-bs-toggle="pill"
-                data-bs-target="#pane-exchange" type="button" role="tab">
-                <i class="bi bi-arrow-left-right me-1"></i>Mutual Hour Exchange
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link fw-semibold" id="tab-sub" data-bs-toggle="pill" data-bs-target="#pane-sub"
-                type="button" role="tab">
-                <i class="bi bi-person-plus-fill me-1"></i>Substitution Request
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link fw-semibold" id="tab-leave" data-bs-toggle="pill" data-bs-target="#pane-leave"
-                type="button" role="tab">
-                <i class="bi bi-clock-history me-1"></i>Single-Hour Permission / Leave
-            </button>
-        </li>
-    </ul>
+    <div class="card-soft-body">
+        <ul class="nav nav-pills req-tabs-bar mb-4" id="facultyReqTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active fw-semibold" id="tab-exchange" data-bs-toggle="pill"
+                    data-bs-target="#pane-exchange" type="button" role="tab">
+                    <i class="bi bi-arrow-left-right me-1"></i>Mutual Hour Exchange
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-semibold" id="tab-sub" data-bs-toggle="pill" data-bs-target="#pane-sub"
+                    type="button" role="tab">
+                    <i class="bi bi-person-plus-fill me-1"></i>Substitution Request
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-semibold" id="tab-leave" data-bs-toggle="pill" data-bs-target="#pane-leave"
+                    type="button" role="tab">
+                    <i class="bi bi-clock-history me-1"></i>Single-Hour Permission / Leave
+                </button>
+            </li>
+        </ul>
 
-    <div class="tab-content">
-        <!-- TAB 1: Mutual Hour Exchange -->
-        <div class="tab-pane fade show active" id="pane-exchange" role="tabpanel">
-            <form method="POST" action="{{ url_for('faculty_submit_request') }}" id="exchangeRequestForm"
-                class="row g-3">
-                <input type="hidden" name="request_type" value="mutual_exchange">
-                <input type="hidden" name="target_faculty_id" id="exTargetFacultyId" required>
+        <div class="tab-content">
+            <!-- TAB 1: Mutual Hour Exchange -->
+            <div class="tab-pane fade show active" id="pane-exchange" role="tabpanel">
+                <form method="POST" action="{{ url_for('faculty_submit_request') }}" id="exchangeRequestForm"
+                    class="row g-3">
+                    <input type="hidden" name="request_type" value="mutual_exchange">
+                    <input type="hidden" name="target_faculty_id" id="exTargetFacultyId" required>
 
-                <div class="col-md-2">
-                    <label class="form-label small fw-bold">Effective Date</label>
-                    <input type="date" name="request_date" class="form-control form-control-sm" value="{{ today_iso }}"
-                        required>
-                </div>
+                    <div class="col-md-2">
+                        <label class="form-label" for="exReqDate">Effective Date</label>
+                        <input type="date" id="exReqDate" name="request_date" class="form-control form-control-sm"
+                            value="{{ today_iso }}" required>
+                    </div>
 
-                <div class="col-6 col-md-2">
-                    <label class="form-label small fw-bold">My Day Order</label>
-                    <select name="day_order" id="exMyDay" class="form-select form-select-sm" required>
-                        {% for d in day_orders %}
-                        <option value="{{ d }}" {% if selected_day==d %}selected{% endif %}>Day {{ d }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label" for="exMyDay">My Day Order</label>
+                        <select name="day_order" id="exMyDay" class="form-select form-select-sm" required>
+                            {% for d in day_orders %}
+                            <option value="{{ d }}" {% if selected_day==d %}selected{% endif %}>Day {{ d }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
 
-                <div class="col-6 col-md-2">
-                    <label class="form-label small fw-bold">My Hour</label>
-                    <select name="hour_slot" id="exMyHour" class="form-select form-select-sm" required>
-                        {% for h in hours %}
-                        <option value="Hour {{ h }}">Hour {{ h }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label" for="exMyHour">My Hour</label>
+                        <select name="hour_slot" id="exMyHour" class="form-select form-select-sm" required>
+                            {% for h in hours %}
+                            <option value="Hour {{ h }}">Hour {{ h }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
 
-                <div class="col-md-3">
-                    <label class="form-label small fw-bold">Class / Section</label>
-                    <select name="class_section" id="exClassSelect" class="form-select form-select-sm" required>
-                        <option value="">Select Class / Section</option>
-                        {% for cls_name in class_options %}
-                        <option value="{{ cls_name }}">{{ cls_name }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="exClassSelect">Class / Section</label>
+                        <select name="class_section" id="exClassSelect" class="form-select form-select-sm" required>
+                            <option value="">Select Class / Section</option>
+                            {% for cls_name in class_options %}
+                            <option value="{{ cls_name }}">{{ cls_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
 
-                <div class="col-md-3">
-                    <label class="form-label small fw-bold">My Subject</label>
-                    <input type="text" name="subject_name" id="exSubjectInput" class="form-control form-control-sm"
-                        placeholder="Auto-filled from timetable">
-                </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="exSubjectInput">My Subject</label>
+                        <input type="text" name="subject_name" id="exSubjectInput" class="form-control form-control-sm"
+                            placeholder="Auto-filled from timetable">
+                    </div>
 
-                <div class="col-6 col-md-3">
-                    <label class="form-label small fw-bold">Partner&rsquo;s Day Order</label>
-                    <select name="swap_day_order" id="exPartnerDay" class="form-select form-select-sm" required>
-                        {% for d in day_orders %}
-                        <option value="{{ d }}" {% if selected_day==d %}selected{% endif %}>Day {{ d }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label" for="exPartnerDay">Partner&rsquo;s Day Order</label>
+                        <select name="swap_day_order" id="exPartnerDay" class="form-select form-select-sm" required>
+                            {% for d in day_orders %}
+                            <option value="{{ d }}" {% if selected_day==d %}selected{% endif %}>Day {{ d }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
 
-                <div class="col-6 col-md-3">
-                    <label class="form-label small fw-bold">Partner&rsquo;s Hour</label>
-                    <select name="swap_hour_slot" id="exPartnerHour" class="form-select form-select-sm" required>
-                        {% for h in hours %}
-                        <option value="Hour {{ h }}" {% if h==2 %}selected{% endif %}>Hour {{ h }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label" for="exPartnerHour">Partner&rsquo;s Hour</label>
+                        <select name="swap_hour_slot" id="exPartnerHour" class="form-select form-select-sm" required>
+                            {% for h in hours %}
+                            <option value="Hour {{ h }}" {% if h==2 %}selected{% endif %}>Hour {{ h }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
 
-                <div class="col-md-6 d-flex align-items-end gap-2">
-                    <button type="button" id="btnSearchExchangePartners" class="btn btn-primary btn-sm px-3 py-2">
-                        <i class="bi bi-search me-1"></i>Search Partner Faculty
-                    </button>
-                    <span class="small text-muted" id="exMySlotHint"></span>
-                </div>
+                    <div class="col-md-6 d-flex flex-wrap align-items-end gap-2">
+                        <button type="button" id="btnSearchExchangePartners" class="btn btn-soft btn-sm px-3 py-2">
+                            <i class="bi bi-search me-1"></i>Search Partner Faculty
+                        </button>
+                        <span class="small text-muted" id="exMySlotHint"></span>
+                    </div>
 
-                <!-- Partner Search Results Box -->
-                <div class="col-12">
-                    <div id="exPartnerResultsWrap" class="border rounded-3 p-3 bg-light-subtle d-none">
-                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                            <div class="fw-bold small" style="color: var(--navy);">
-                                <i class="bi bi-people-fill text-primary me-1"></i>
-                                <span id="exPartnerResultsTitle">Faculty Teaching in Selected Partner Slot</span>
+                    <!-- Partner Search Results Box -->
+                    <div class="col-12">
+                        <div id="exPartnerResultsWrap" class="search-results-surface d-none">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                <div class="fw-bold small d-flex align-items-center gap-1">
+                                    <i class="bi bi-people-fill text-primary"></i>
+                                    <span id="exPartnerResultsTitle">Faculty Teaching in Selected Partner Slot</span>
+                                </div>
+                                <span id="exMyConflictBadge" class="small"></span>
                             </div>
-                            <span id="exMyConflictBadge" class="small"></span>
-                        </div>
-                        <div class="table-responsive">
-                            <table class="table table-sm table-hover align-middle mb-0 bg-white">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>Partner Faculty</th>
-                                        <th>Class / Section</th>
-                                        <th>Subject</th>
-                                        <th>Availability at My Slot</th>
-                                        <th class="text-end">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="exPartnerResultsBody"></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Selected Partner Confirmation Pill -->
-                <div class="col-12 d-none" id="exSelectedPartnerBanner">
-                    <div
-                        class="alert alert-success py-2 px-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
-                        <div>
-                            <i class="bi bi-check-circle-fill me-1"></i>
-                            <strong>Selected Partner:</strong> <span id="exSelectedPartnerText"></span>
-                            <span class="text-muted ms-2">(Will notify HOD &amp; Partner Faculty)</span>
-                        </div>
-                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2"
-                            id="btnClearExPartner">Change</button>
-                    </div>
-                </div>
-
-                <div class="col-md-9">
-                    <label class="form-label small fw-bold">Reason for Exchange</label>
-                    <input type="text" name="reason" class="form-control form-control-sm"
-                        placeholder="Enter reason for mutual hour exchange" required>
-                </div>
-
-                <div class="col-md-3 d-flex align-items-end">
-                    <button type="submit" class="btn btn-navy btn-sm w-100 py-2">
-                        <i class="bi bi-send me-1"></i>Send to HOD &amp; Partner
-                    </button>
-                </div>
-            </form>
-        </div>
-
-        <!-- TAB 2: Substitution Request -->
-        <div class="tab-pane fade" id="pane-sub" role="tabpanel">
-            <form method="POST" action="{{ url_for('faculty_submit_request') }}" id="subRequestForm" class="row g-3">
-                <input type="hidden" name="request_type" value="substitution">
-                <input type="hidden" name="target_faculty_id" id="subTargetFacultyId" value="">
-
-                <div class="col-md-2">
-                    <label class="form-label small fw-bold">Date</label>
-                    <input type="date" name="request_date" class="form-control form-control-sm" value="{{ today_iso }}"
-                        required>
-                </div>
-
-                <div class="col-6 col-md-2">
-                    <label class="form-label small fw-bold">Day Order</label>
-                    <select name="day_order" id="subDay" class="form-select form-select-sm" required>
-                        {% for d in day_orders %}
-                        <option value="{{ d }}" {% if selected_day==d %}selected{% endif %}>Day {{ d }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="col-6 col-md-2">
-                    <label class="form-label small fw-bold">Hour Slot</label>
-                    <select name="hour_slot" id="subHour" class="form-select form-select-sm" required>
-                        {% for h in hours %}
-                        <option value="Hour {{ h }}">Hour {{ h }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label small fw-bold">Class / Section</label>
-                    <select name="class_section" id="subClassSelect" class="form-select form-select-sm" required>
-                        <option value="">Select Class / Section</option>
-                        {% for cls_name in class_options %}
-                        <option value="{{ cls_name }}">{{ cls_name }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label small fw-bold">Subject</label>
-                    <input type="text" name="subject_name" id="subSubjectInput" class="form-control form-control-sm"
-                        placeholder="Auto-filled from timetable">
-                </div>
-
-                <div class="col-12 d-flex flex-wrap align-items-center gap-2">
-                    <button type="button" id="btnSearchFreeSubs" class="btn btn-primary btn-sm px-3 py-2">
-                        <i class="bi bi-search me-1"></i>Search Free Faculty
-                    </button>
-                    <button type="button" id="btnSubHodAssign" class="btn btn-outline-secondary btn-sm px-3 py-2">
-                        <i class="bi bi-person-gear me-1"></i>Let HOD Assign Any Available
-                    </button>
-                    <span class="small text-muted" id="subMySlotHint"></span>
-                </div>
-
-                <!-- Free Substitute Faculty Results Box -->
-                <div class="col-12">
-                    <div id="subResultsWrap" class="border rounded-3 p-3 bg-light-subtle d-none">
-                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                            <div class="fw-bold small" style="color: var(--navy);">
-                                <i class="bi bi-person-check-fill text-success me-1"></i>
-                                <span id="subResultsTitle">Free Faculty Available for Substitution</span>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Partner Faculty</th>
+                                            <th>Class / Section</th>
+                                            <th>Subject</th>
+                                            <th>Availability at My Slot</th>
+                                            <th class="text-end">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="exPartnerResultsBody"></tbody>
+                                </table>
                             </div>
-                            <span class="small text-muted">Ranked by avoiding 3-hr streaks, lightest day load, and cycle
-                                workload</span>
-                        </div>
-                        <div class="table-responsive">
-                            <table class="table table-sm table-hover align-middle mb-0 bg-white">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>Faculty</th>
-                                        <th>Stream</th>
-                                        <th class="text-center">Day Load</th>
-                                        <th class="text-center">Cycle Load</th>
-                                        <th>Day Schedule &amp; Fit</th>
-                                        <th class="text-end">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="subResultsBody"></tbody>
-                            </table>
                         </div>
                     </div>
-                </div>
 
-                <!-- Selected Substitute Confirmation Pill -->
-                <div class="col-12 d-none" id="subSelectedBanner">
-                    <div
-                        class="alert alert-success py-2 px-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
-                        <div>
-                            <i class="bi bi-check-circle-fill me-1"></i>
-                            <strong>Selected Substitute:</strong> <span id="subSelectedText"></span>
+                    <!-- Selected Partner Confirmation Pill -->
+                    <div class="col-12 d-none" id="exSelectedPartnerBanner">
+                        <div
+                            class="alert alert-success py-2 px-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2 small border-0">
+                            <div>
+                                <i class="bi bi-check-circle-fill me-1"></i>
+                                <strong>Selected Partner:</strong> <span id="exSelectedPartnerText"></span>
+                                <span class="opacity-75 ms-1">(Will notify HOD &amp; Partner Faculty)</span>
+                            </div>
+                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2"
+                                id="btnClearExPartner">
+                                Change
+                            </button>
                         </div>
-                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2"
-                            id="btnClearSub">Change</button>
                     </div>
-                </div>
 
-                <div class="col-md-9">
-                    <label class="form-label small fw-bold">Reason</label>
-                    <input type="text" name="reason" class="form-control form-control-sm"
-                        placeholder="Enter reason for substitution" required>
-                </div>
+                    <div class="col-md-9">
+                        <label class="form-label" for="exReasonInput">Reason for Exchange</label>
+                        <input type="text" id="exReasonInput" name="reason" class="form-control form-control-sm"
+                            placeholder="Enter reason for mutual hour exchange" required>
+                    </div>
 
-                <div class="col-md-3 d-flex align-items-end">
-                    <button type="submit" class="btn btn-navy btn-sm w-100 py-2">
-                        <i class="bi bi-send me-1"></i>Send to HOD &amp; Faculty
-                    </button>
-                </div>
-            </form>
-        </div>
+                    <div class="col-md-3 d-flex align-items-end">
+                        <button type="submit" class="btn btn-navy btn-sm w-100 py-2">
+                            <i class="bi bi-send me-1"></i>Send to HOD &amp; Partner
+                        </button>
+                    </div>
+                </form>
+            </div>
 
-        <!-- TAB 3: Single-Hour Permission / Leave Request -->
-        <div class="tab-pane fade" id="pane-leave" role="tabpanel">
-            <form method="POST" action="{{ url_for('faculty_submit_request') }}" class="row g-3">
-                <input type="hidden" name="request_type" value="leave_permission">
+            <!-- TAB 2: Substitution Request -->
+            <div class="tab-pane fade" id="pane-sub" role="tabpanel">
+                <form method="POST" action="{{ url_for('faculty_submit_request') }}" id="subRequestForm"
+                    class="row g-3">
+                    <input type="hidden" name="request_type" value="substitution">
+                    <input type="hidden" name="target_faculty_id" id="subTargetFacultyId" value="">
 
-                <div class="col-md-3">
-                    <label class="form-label small fw-bold">Request Scope</label>
-                    <select name="leave_scope" id="leaveScopeSelect" class="form-select form-select-sm"
-                        onchange="toggleLeaveHourField()" required>
-                        <option value="Single Hour Permission" selected>Single Hour Permission</option>
-                        <option value="Half Day Leave">Half Day Leave</option>
-                        <option value="Full Day Leave">Full Day Leave</option>
-                    </select>
-                </div>
+                    <div class="col-md-2">
+                        <label class="form-label" for="subReqDate">Date</label>
+                        <input type="date" id="subReqDate" name="request_date" class="form-control form-control-sm"
+                            value="{{ today_iso }}" required>
+                    </div>
 
-                <div class="col-md-3">
-                    <label class="form-label small fw-bold">Date</label>
-                    <input type="date" name="request_date" class="form-control form-control-sm" value="{{ today_iso }}"
-                        required>
-                </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label" for="subDay">Day Order</label>
+                        <select name="day_order" id="subDay" class="form-select form-select-sm" required>
+                            {% for d in day_orders %}
+                            <option value="{{ d }}" {% if selected_day==d %}selected{% endif %}>Day {{ d }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
 
-                <div class="col-6 col-md-3">
-                    <label class="form-label small fw-bold">Day Order</label>
-                    <select name="day_order" class="form-select form-select-sm" required>
-                        {% for d in day_orders %}
-                        <option value="{{ d }}" {% if selected_day==d %}selected{% endif %}>Day {{ d }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label" for="subHour">Hour Slot</label>
+                        <select name="hour_slot" id="subHour" class="form-select form-select-sm" required>
+                            {% for h in hours %}
+                            <option value="Hour {{ h }}">Hour {{ h }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
 
-                <div class="col-6 col-md-3" id="leaveHourWrap">
-                    <label class="form-label small fw-bold">Hour Needed</label>
-                    <select name="hour_slot" id="leaveHourSelect" class="form-select form-select-sm" required>
-                        {% for h in hours %}
-                        <option value="Hour {{ h }}">Hour {{ h }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="subClassSelect">Class / Section</label>
+                        <select name="class_section" id="subClassSelect" class="form-select form-select-sm" required>
+                            <option value="">Select Class / Section</option>
+                            {% for cls_name in class_options %}
+                            <option value="{{ cls_name }}">{{ cls_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
 
-                <div class="col-md-9">
-                    <label class="form-label small fw-bold">Reason for Permission / Leave</label>
-                    <input type="text" name="reason" class="form-control form-control-sm"
-                        placeholder="Enter reason for single-hour permission or leave" required>
-                </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="subSubjectInput">Subject</label>
+                        <input type="text" name="subject_name" id="subSubjectInput" class="form-control form-control-sm"
+                            placeholder="Auto-filled from timetable">
+                    </div>
 
-                <div class="col-md-3 d-flex align-items-end">
-                    <button type="submit" class="btn btn-navy btn-sm w-100 py-2">
-                        <i class="bi bi-send me-1"></i>Submit to HOD
-                    </button>
-                </div>
-            </form>
+                    <div class="col-12 d-flex flex-wrap align-items-center gap-2">
+                        <button type="button" id="btnSearchFreeSubs" class="btn btn-soft btn-sm px-3 py-2">
+                            <i class="bi bi-search me-1"></i>Search Free Faculty
+                        </button>
+                        <button type="button" id="btnSubHodAssign" class="btn btn-outline-secondary btn-sm px-3 py-2">
+                            <i class="bi bi-person-gear me-1"></i>Let HOD Assign Any Available
+                        </button>
+                        <span class="small text-muted" id="subMySlotHint"></span>
+                    </div>
+
+                    <!-- Free Substitute Faculty Results Box -->
+                    <div class="col-12">
+                        <div id="subResultsWrap" class="search-results-surface d-none">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                <div class="fw-bold small d-flex align-items-center gap-1">
+                                    <i class="bi bi-person-check-fill text-success"></i>
+                                    <span id="subResultsTitle">Free Faculty Available for Substitution</span>
+                                </div>
+                                <span class="small text-muted">Ranked by avoiding 3-hr streaks, lightest day load, and
+                                    cycle workload</span>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Faculty</th>
+                                            <th>Stream</th>
+                                            <th class="text-center">Day Load</th>
+                                            <th class="text-center">Cycle Load</th>
+                                            <th>Day Schedule &amp; Fit</th>
+                                            <th class="text-end">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="subResultsBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Selected Substitute Confirmation Pill -->
+                    <div class="col-12 d-none" id="subSelectedBanner">
+                        <div
+                            class="alert alert-success py-2 px-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2 small border-0">
+                            <div>
+                                <i class="bi bi-check-circle-fill me-1"></i>
+                                <strong>Selected Substitute:</strong> <span id="subSelectedText"></span>
+                            </div>
+                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" id="btnClearSub">
+                                Change
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="col-md-9">
+                        <label class="form-label" for="subReasonInput">Reason</label>
+                        <input type="text" id="subReasonInput" name="reason" class="form-control form-control-sm"
+                            placeholder="Enter reason for substitution" required>
+                    </div>
+
+                    <div class="col-md-3 d-flex align-items-end">
+                        <button type="submit" class="btn btn-navy btn-sm w-100 py-2">
+                            <i class="bi bi-send me-1"></i>Send to HOD &amp; Faculty
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- TAB 3: Single-Hour Permission / Leave Request -->
+            <div class="tab-pane fade" id="pane-leave" role="tabpanel">
+                <form method="POST" action="{{ url_for('faculty_submit_request') }}" class="row g-3">
+                    <input type="hidden" name="request_type" value="leave_permission">
+
+                    <div class="col-md-3">
+                        <label class="form-label" for="leaveScopeSelect">Request Scope</label>
+                        <select name="leave_scope" id="leaveScopeSelect" class="form-select form-select-sm"
+                            onchange="toggleLeaveHourField()" required>
+                            <option value="Single Hour Permission" selected>Single Hour Permission</option>
+                            <option value="Half Day Leave">Half Day Leave</option>
+                            <option value="Full Day Leave">Full Day Leave</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label" for="leaveReqDate">Date</label>
+                        <input type="date" id="leaveReqDate" name="request_date" class="form-control form-control-sm"
+                            value="{{ today_iso }}" required>
+                    </div>
+
+                    <div class="col-6 col-md-3">
+                        <label class="form-label" for="leaveDaySelect">Day Order</label>
+                        <select name="day_order" id="leaveDaySelect" class="form-select form-select-sm" required>
+                            {% for d in day_orders %}
+                            <option value="{{ d }}" {% if selected_day==d %}selected{% endif %}>Day {{ d }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-6 col-md-3" id="leaveHourWrap">
+                        <label class="form-label" for="leaveHourSelect">Hour Needed</label>
+                        <select name="hour_slot" id="leaveHourSelect" class="form-select form-select-sm" required>
+                            {% for h in hours %}
+                            <option value="Hour {{ h }}">Hour {{ h }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-md-9">
+                        <label class="form-label" for="leaveReasonInput">Reason for Permission / Leave</label>
+                        <input type="text" id="leaveReasonInput" name="reason" class="form-control form-control-sm"
+                            placeholder="Enter reason for single-hour permission or leave" required>
+                    </div>
+
+                    <div class="col-md-3 d-flex align-items-end">
+                        <button type="submit" class="btn btn-navy btn-sm w-100 py-2">
+                            <i class="bi bi-send me-1"></i>Submit to HOD
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 </div>
 
 {% if incoming_requests %}
 <!-- Incoming Requests Where You Are Tagged as Concerned Partner / Substitute -->
-<div class="card-soft p-4 mb-4 border-primary-subtle" id="incomingRequestsCard">
-    <h5 class="fw-bold mb-1" style="color: var(--navy);">
-        <i class="bi bi-people-fill text-primary me-2"></i>Requests Involving You as Exchange / Substitution Partner
-    </h5>
-    <div class="small text-muted mb-3">
-        Colleagues have tagged you on these requests (also routed to HOD for final approval).
+<div class="card-soft mb-4 border-primary-subtle" id="incomingRequestsCard">
+    <div class="card-soft-header">
+        <div>
+            <h2 class="section-title">
+                <i class="bi bi-people-fill text-primary"></i>
+                <span>Requests Involving You as Exchange / Substitution Partner</span>
+            </h2>
+            <div class="small text-muted mt-1">
+                Colleagues have tagged you on these requests (routed simultaneously to HOD for final approval).
+            </div>
+        </div>
+        <span class="badge rounded-pill bg-primary-subtle text-primary px-3 py-2">
+            {{ incoming_requests|length }} Record(s)
+        </span>
     </div>
-    <div class="table-responsive">
-        <table class="table table-sm table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Requested By</th>
-                    <th>Type</th>
-                    <th>Date &amp; Slot</th>
-                    <th>Class &amp; Subject</th>
-                    <th>Reason</th>
-                    <th class="text-center">HOD Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for r in incoming_requests %}
-                <tr>
-                    <td class="fw-semibold">{{ r.requester.name }}
-                        <span class="badge bg-primary-subtle text-primary">{{ r.requester.initials }}</span>
-                    </td>
-                    <td class="small">{{ r.request_type|replace('_', ' ')|title }}</td>
-                    <td class="small text-nowrap">
-                        <div class="fw-semibold">{{ r.request_date }}</div>
-                        <div class="text-muted">
-                            Day {{ r.day_order }} {{ r.hour_slot }}
-                            {% if r.swap_day_order %} &harr; Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}{% endif
-                            %}
-                        </div>
-                    </td>
-                    <td class="small">
-                        {{ r.class_section or '—' }}
-                        {% if r.subject_name %}<div class="text-muted">{{ r.subject_name }}</div>{% endif %}
-                    </td>
-                    <td class="small text-muted">{{ r.reason }}</td>
-                    <td class="text-center">
-                        <span
-                            class="badge rounded-pill {% if r.status == 'approved' %}bg-success-subtle text-success{% elif r.status == 'rejected' %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-warning-emphasis{% endif %} px-2">
-                            {{ r.status|title }}
-                        </span>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+
+    <div class="card-soft-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Requested By</th>
+                        <th>Type</th>
+                        <th>Date &amp; Slot</th>
+                        <th>Class &amp; Subject</th>
+                        <th>Reason</th>
+                        <th class="text-center pe-3">HOD Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in incoming_requests %}
+                    <tr>
+                        <td class="ps-3 fw-semibold">
+                            {{ r.requester.name }}
+                            <span class="badge bg-primary-subtle text-primary ms-1">{{ r.requester.initials }}</span>
+                        </td>
+                        <td class="small">{{ r.request_type|replace('_', ' ')|title }}</td>
+                        <td class="small text-nowrap">
+                            <div class="fw-semibold">{{ r.request_date }}</div>
+                            <div class="text-muted">
+                                Day {{ r.day_order }} {{ r.hour_slot }}
+                                {% if r.swap_day_order %} &harr; Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}{%
+                                endif %}
+                            </div>
+                        </td>
+                        <td class="small">
+                            {{ r.class_section or '—' }}
+                            {% if r.subject_name %}<div class="text-muted">{{ r.subject_name }}</div>{% endif %}
+                        </td>
+                        <td class="small text-muted">{{ r.reason }}</td>
+                        <td class="text-center pe-3">
+                            <span
+                                class="badge rounded-pill {% if r.status == 'approved' %}bg-success-subtle text-success{% elif r.status == 'rejected' %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-warning-emphasis{% endif %} px-3 py-1">
+                                {{ r.status|title }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endif %}
 
-<!-- Row 4: My Request History & Status Tracker -->
-<div class="card-soft p-4">
-    <h5 class="fw-bold mb-3" style="color: var(--navy);">
-        <i class="bi bi-list-check text-primary me-2"></i>My Submitted Requests &amp; HOD Status
-    </h5>
+<!-- Row 4: Submitted Request History & HOD Status Tracker -->
+<div class="card-soft">
+    <div class="card-soft-header">
+        <div>
+            <h2 class="section-title">
+                <i class="bi bi-list-check text-primary"></i>
+                <span>My Submitted Requests &amp; HOD Status</span>
+            </h2>
+            <div class="small text-muted mt-1">Track approval status, HOD remarks, or cancel pending requests.</div>
+        </div>
+        <span class="badge rounded-pill bg-secondary-subtle text-body px-3 py-2">
+            {{ my_requests|length }} Total
+        </span>
+    </div>
 
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Type</th>
-                    <th>Date &amp; Slot</th>
-                    <th>Class / Concerned Faculty</th>
-                    <th>Reason</th>
-                    <th class="text-center">Status</th>
-                    <th>HOD Remarks</th>
-                    <th class="text-end">Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for r in my_requests %}
-                <tr>
-                    <td class="text-nowrap">
-                        {% if r.request_type == 'mutual_exchange' %}
-                        <span class="badge bg-info-subtle text-info-emphasis rounded-pill px-2">Mutual Exchange</span>
-                        {% elif r.request_type == 'substitution' %}
-                        <span class="badge bg-primary-subtle text-primary rounded-pill px-2">Substitution</span>
-                        {% else %}
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill px-2">
-                            {{ r.leave_scope or 'Permission / Leave' }}
-                        </span>
-                        {% endif %}
-                    </td>
-                    <td class="small text-nowrap">
-                        <div class="fw-semibold">{{ r.request_date }}</div>
-                        <div class="text-muted">Day {{ r.day_order or '—' }} &middot; {{ r.hour_slot or '—' }}</div>
-                    </td>
-                    <td class="small">
-                        {% if r.request_type == 'mutual_exchange' %}
-                        <div>HOD &amp; <strong>{{ r.target_faculty.name if r.target_faculty else '—' }}</strong></div>
-                        <div class="text-muted">Swap &harr; Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}{% if
-                            r.class_section %} &middot; {{ r.class_section }}{% endif %}</div>
-                        {% elif r.request_type == 'substitution' %}
-                        <div>HOD &amp; <strong>{{ r.target_faculty.name if r.target_faculty else 'HOD Assigned'
-                                }}</strong></div>
-                        <div class="text-muted">{{ r.class_section or '' }}{{ (' · ' + r.subject_name) if r.subject_name
-                            else '' }}</div>
-                        {% else %}
-                        <div class="text-muted">{{ r.leave_scope }}</div>
-                        {% endif %}
-                    </td>
-                    <td class="small">{{ r.reason }}</td>
-                    <td class="text-center">
-                        {% if r.status == 'pending' %}
-                        <span
-                            class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3 py-1">Pending</span>
-                        {% elif r.status == 'approved' %}
-                        <span class="badge rounded-pill bg-success-subtle text-success px-3 py-1">Approved</span>
-                        {% else %}
-                        <span class="badge rounded-pill bg-danger-subtle text-danger px-3 py-1">Rejected</span>
-                        {% endif %}
-                    </td>
-                    <td class="small text-muted">{{ r.hod_remarks or '—' }}</td>
-                    <td class="text-end">
-                        {% if r.status == 'pending' %}
-                        <form method="POST" action="{{ url_for('faculty_cancel_request', req_id=r.id) }}"
-                            onsubmit="return confirm('Cancel this pending request?');">
-                            <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2">Cancel</button>
-                        </form>
-                        {% else %}
-                        <span class="text-muted small">&mdash;</span>
-                        {% endif %}
-                    </td>
-                </tr>
-                {% else %}
-                <tr>
-                    <td colspan="7" class="text-center text-muted py-4">
-                        You have not submitted any requests yet.
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div class="card-soft-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Type</th>
+                        <th>Date &amp; Slot</th>
+                        <th>Class / Concerned Faculty</th>
+                        <th>Reason</th>
+                        <th class="text-center">Status</th>
+                        <th>HOD Remarks</th>
+                        <th class="text-end pe-3">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in my_requests %}
+                    <tr>
+                        <td class="ps-3 text-nowrap">
+                            {% if r.request_type == 'mutual_exchange' %}
+                            <span class="badge bg-info-subtle text-info-emphasis rounded-pill px-2">Mutual
+                                Exchange</span>
+                            {% elif r.request_type == 'substitution' %}
+                            <span class="badge bg-primary-subtle text-primary rounded-pill px-2">Substitution</span>
+                            {% else %}
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill px-2">
+                                {{ r.leave_scope or 'Permission / Leave' }}
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-nowrap">
+                            <div class="fw-semibold">{{ r.request_date }}</div>
+                            <div class="text-muted">Day {{ r.day_order or '—' }} &middot; {{ r.hour_slot or '—' }}</div>
+                        </td>
+                        <td class="small">
+                            {% if r.request_type == 'mutual_exchange' %}
+                            <div>HOD &amp; <strong>{{ r.target_faculty.name if r.target_faculty else '—' }}</strong>
+                            </div>
+                            <div class="text-muted">Swap &harr; Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}{% if
+                                r.class_section %} &middot; {{ r.class_section }}{% endif %}</div>
+                            {% elif r.request_type == 'substitution' %}
+                            <div>HOD &amp; <strong>{{ r.target_faculty.name if r.target_faculty else 'HOD Assigned'
+                                    }}</strong></div>
+                            <div class="text-muted">{{ r.class_section or '' }}{{ (' · ' + r.subject_name) if
+                                r.subject_name else '' }}</div>
+                            {% else %}
+                            <div class="text-muted">{{ r.leave_scope }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="small">{{ r.reason }}</td>
+                        <td class="text-center">
+                            {% if r.status == 'pending' %}
+                            <span
+                                class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3 py-1">Pending</span>
+                            {% elif r.status == 'approved' %}
+                            <span class="badge rounded-pill bg-success-subtle text-success px-3 py-1">Approved</span>
+                            {% else %}
+                            <span class="badge rounded-pill bg-danger-subtle text-danger px-3 py-1">Rejected</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-muted">{{ r.hod_remarks or '—' }}</td>
+                        <td class="text-end pe-3">
+                            {% if r.status == 'pending' %}
+                            <form method="POST" action="{{ url_for('faculty_cancel_request', req_id=r.id) }}"
+                                onsubmit="return confirm('Cancel this pending request?');">
+                                <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2">Cancel</button>
+                            </form>
+                            {% else %}
+                            <span class="text-muted small">&mdash;</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">
+                            You have not submitted any requests yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
@@ -865,7 +1057,7 @@
             if (subjEl) subjEl.value = slot.subject || "";
             if (hintEl) hintEl.innerHTML = `<span class="text-warning-emphasis"><i class="bi bi-info-circle me-1"></i>Your slot has External Duty: ${escapeHtml(slot.subject)}</span>`;
         } else {
-            if (hintEl) hintEl.innerHTML = `<span class="text-muted"><i class="bi bi-info-circle me-1"></i>You have a Free Hour in Day ${escapeHtml(day)} Hour ${escapeHtml(hr)}.</span>`;
+            if (hintEl) hintEl.innerHTML = `<span class="text-muted"><i class="bi bi-info-circle me-1"></i>You have a Free Hour on Day ${escapeHtml(day)} Hour ${escapeHtml(hr)}.</span>`;
         }
     }
 
@@ -1020,7 +1212,7 @@
                     : '';
                 const streakBadge = f.creates_streak
                     ? '<span class="badge bg-warning-subtle text-warning-emphasis ms-1">3-Hr Streak</span>'
-                    : '<span class="badge bg-light text-dark border ms-1">No Fatigue</span>';
+                    : '<span class="badge bg-secondary-subtle text-body border ms-1">No Fatigue</span>';
 
                 return `
                     <tr>

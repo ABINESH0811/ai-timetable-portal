@@ -1,287 +1,417 @@
 {% extends "base.html" %}
-{% block title %}Classes & Pre-Lock Fixed Slots{% endblock %}
+{% block title %}Classes &amp; Pre-Lock Fixed Slots{% endblock %}
+
+{% block head_extra %}
+<style>
+    .class-nav-item {
+        border: 1px solid transparent;
+        border-radius: var(--radius-sm);
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .class-nav-item:hover {
+        background-color: var(--bg-subtle);
+    }
+
+    .class-nav-item.is-active {
+        background-color: var(--navy-soft);
+        border-color: var(--navy-border);
+    }
+
+    .prelock-table {
+        table-layout: fixed;
+        min-width: 760px;
+        border-collapse: separate;
+        border-spacing: 0;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        overflow: hidden;
+    }
+
+    .prelock-table thead th {
+        text-align: center;
+        padding: 0.65rem 0.5rem;
+    }
+
+    .prelock-table tbody th.day-badge-cell {
+        width: 64px;
+        text-align: center;
+        font-weight: 700;
+        color: var(--heading);
+        background-color: var(--bg-subtle);
+        border-color: var(--border);
+    }
+
+    .prelock-table tbody td {
+        padding: 0.42rem !important;
+        vertical-align: top;
+        border-color: var(--border);
+        background-color: var(--bg-card);
+        transition: background-color 0.14s ease;
+    }
+
+    .prelock-cell-input {
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-align: center;
+        padding: 0.28rem 0.4rem;
+        border-radius: 6px;
+        border: 1px solid transparent;
+        background-color: transparent;
+        color: var(--ink);
+    }
+
+    .prelock-cell-input:hover,
+    .prelock-cell-input:focus {
+        border-color: var(--navy-border);
+        background-color: var(--bg-card);
+    }
+
+    .prelock-cell-select {
+        font-size: 0.72rem;
+        padding: 0.18rem 1.45rem 0.18rem 0.42rem;
+        border-radius: 6px;
+        min-height: 24px;
+    }
+
+    .step-pill {
+        width: 26px;
+        height: 26px;
+        border-radius: 8px;
+        background: var(--navy-soft);
+        color: var(--navy);
+        font-size: 0.8rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .metric-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 0.4rem 0.78rem;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background-color: var(--bg-subtle);
+        color: var(--ink-secondary);
+    }
+
+    .subform-surface {
+        background-color: var(--bg-subtle);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<!-- Page Header -->
+<div class="page-header">
     <div>
-        <h3 class="fw-bold mb-1" style="color: var(--navy);">Classes, Pre-Locked Fixed Slots &amp; Allocations</h3>
-        <div class="text-muted small">Lock external slots (Tamil, English, Maths, EVS, HE, Ethics) and
-            department-staffed fixed electives (III UG GE / PG OE) manually or by uploading another department's
-            timetable PDF.</div>
+        <h1 class="page-title">Classes, Pre-Locked Fixed Slots &amp; Allotments</h1>
+        <p class="page-subtitle mb-0">
+            Configure external common hours, department-staffed fixed electives, shared labs, and solver subject
+            allotments per section.
+        </p>
     </div>
-    <a href="{{ url_for('timetable') }}" class="btn btn-navy">
-        <i class="bi bi-cpu me-1"></i>Proceed to AI Timetable
-    </a>
+    <div class="d-flex align-items-center gap-2">
+        <a href="{{ url_for('timetable') }}" class="btn btn-navy btn-sm px-3 py-2">
+            <i class="bi bi-cpu me-1"></i>Proceed to AI Timetable
+        </a>
+    </div>
 </div>
 
-<!-- Timetable PDF Import Card (Mode Dropdown: Fixed Slots Only vs Full Editable Timetable) -->
-<div class="card-soft p-3 px-4 mb-4">
-    <form method="POST" enctype="multipart/form-data" class="row g-2 align-items-end">
-        <input type="hidden" name="action" value="detect_fixed_pdf">
+<!-- Timetable PDF Import Card -->
+<div class="card-soft mb-4">
+    <div class="card-soft-header">
+        <h2 class="section-title">
+            <i class="bi bi-file-earmark-arrow-up text-primary"></i>
+            <span>Timetable PDF Import</span>
+        </h2>
+        <span class="small text-muted">Extract fixed slots or load an entire timetable for direct editing</span>
+    </div>
 
-        <div class="col-md-5">
-            <label for="pdfImportMode" class="form-label small fw-bold mb-1">
-                <i class="bi bi-sliders text-primary me-1"></i>PDF Import Mode
-            </label>
-            <select name="pdf_import_mode" id="pdfImportMode" class="form-select form-select-sm"
-                onchange="updatePdfImportModeUI()">
-                <option value="fixed_only" {% if not detected_import or detected_import.import_mode !='full_timetable'
-                    %}selected{% endif %}>
-                    Auto-Detect Fixed Labs, Common &amp; GE/OE Hours from Timetable PDF
-                </option>
-                <option value="full_timetable" {% if detected_import and detected_import.import_mode=='full_timetable'
-                    %}selected{% endif %}>
-                    Import Full Department Timetable (for Manual Editing)
-                </option>
-            </select>
-        </div>
+    <div class="card-soft-body">
+        <form method="POST" enctype="multipart/form-data" class="row g-3 align-items-end">
+            <input type="hidden" name="action" value="detect_fixed_pdf">
 
-        <div class="col-md-4">
-            <label for="otherDeptPdfInput" class="form-label small fw-bold mb-1">
-                <i class="bi bi-file-earmark-pdf text-danger me-1"></i>Choose Timetable PDF
-            </label>
-            <input type="file" id="otherDeptPdfInput" name="other_dept_pdf" accept=".pdf"
-                class="form-control form-control-sm" required>
-        </div>
-
-        <div class="col-md-3">
-            <button type="submit" id="pdfImportSubmitBtn" class="btn btn-soft btn-sm w-100 py-2">
-                <i class="bi bi-search me-1"></i>Detect Fixed Slots
-            </button>
-        </div>
-
-        <div class="col-12">
-            <div id="pdfImportModeHint" class="small text-muted">
-                Extracts only fixed Labs, External common hours, and GE/OE periods to lock before running the AI solver.
-            </div>
-        </div>
-    </form>
-
-
-    {% if detected_import and detected_import.import_mode != 'full_timetable' %}
-    <!-- MODE 1: Fixed Slots Only (Labs, External & GE/OE) -->
-    <hr class="my-3">
-    <form method="POST">
-        <input type="hidden" name="action" value="apply_detected_fixed">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-            <div>
-                <span class="fw-bold text-primary">Detected {{ detected_import.slots|length }} Fixed Slot(s)</span>
-                <span class="small text-muted ms-2">
-                    from {{ detected_import.filename }} (<strong>{{ detected_import.lab_count }} lab</strong>, {{
-                    detected_import.external_count }} external, {{ detected_import.elective_count }} GE/OE)
-                </span>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <select name="target_class_id" class="form-select form-select-sm" style="width: auto;">
-                    <option value="AUTO" selected>Auto-Match Each Row's Class (All Sections)</option>
-                    {% for c in classes %}
-                    <option value="{{ c.id }}">Apply all checked to: {{ c.display_name }}</option>
-                    {% endfor %}
+            <div class="col-lg-5">
+                <label for="pdfImportMode" class="form-label">Import Mode</label>
+                <select name="pdf_import_mode" id="pdfImportMode" class="form-select form-select-sm"
+                    onchange="updatePdfImportModeUI()">
+                    <option value="fixed_only" {% if not detected_import or detected_import.import_mode
+                        !='full_timetable' %}selected{% endif %}>
+                        Auto-Detect Fixed Labs, Common &amp; GE/OE Hours from Timetable PDF
+                    </option>
+                    <option value="full_timetable" {% if detected_import and
+                        detected_import.import_mode=='full_timetable' %}selected{% endif %}>
+                        Import Full Department Timetable (Manual Edit Mode)
+                    </option>
                 </select>
-                <div class="form-check form-check-inline small m-0">
-                    <input class="form-check-input" type="checkbox" name="apply_all_year_sections" id="impAllYr">
-                    <label class="form-check-label" for="impAllYr">All sections of that year</label>
-                </div>
-                <div class="form-check form-check-inline small m-0">
-                    <input class="form-check-input" type="checkbox" name="remove_duplicate_lab_allocs" id="impCleanLabs"
-                        checked>
-                    <label class="form-check-label" for="impCleanLabs">Replace old AI lab rows</label>
-                </div>
-                <button type="submit" class="btn btn-navy btn-sm">Apply Selected</button>
             </div>
-        </div>
 
-        <div class="d-flex flex-wrap gap-1 mb-2">
-            <button type="button" class="btn btn-outline-info btn-sm py-0" onclick="selectDetectedType('lab')">Select
-                Labs Only ({{ detected_import.lab_count }})</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm py-0"
-                onclick="selectDetectedType('external')">Select External Only</button>
-            <button type="button" class="btn btn-outline-warning btn-sm py-0"
-                onclick="selectDetectedType('elective')">Select GE/OE Only</button>
-            <button type="button" class="btn btn-outline-dark btn-sm py-0" onclick="selectDetectedType('all')">Select
-                All</button>
-            <button type="button" class="btn btn-outline-danger btn-sm py-0" onclick="selectDetectedType('none')">Clear
-                All</button>
-        </div>
+            <div class="col-lg-4">
+                <label for="otherDeptPdfInput" class="form-label">Timetable PDF Document</label>
+                <input type="file" id="otherDeptPdfInput" name="other_dept_pdf" accept=".pdf"
+                    class="form-control form-control-sm" required>
+            </div>
 
-        <div class="table-responsive" style="max-height: 320px; overflow-y: auto;">
-            <table class="table table-sm align-middle mb-0" id="detectedSlotsTable">
-                <thead class="table-light sticky-top">
-                    <tr>
-                        <th style="width: 40px;">Use</th>
-                        <th>Source Class</th>
-                        <th>Slot</th>
-                        <th>Detected Label</th>
-                        <th>Type</th>
-                        <th>Dept Faculty (Lead)</th>
-                        <th>Lab Assist</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for s in detected_import.slots %}
-                    <tr data-slot-type="{{ s.slot_type }}">
-                        <td>
-                            <input type="checkbox" name="include_idx[]" value="{{ loop.index0 }}"
-                                class="form-check-input detected-chk" {% if s.is_lab or (selected_class and
-                                s.program_type==selected_class.program_type and
-                                s.year_of_study==selected_class.year_of_study and (not s.section or
-                                s.section==selected_class.section)) %}checked{% endif %}>
-                            <input type="hidden" name="imp_day[]" value="{{ s.day_order }}">
-                            <input type="hidden" name="imp_hour[]" value="{{ s.hour_slot }}">
-                            <input type="hidden" name="imp_type[]" value="{{ s.slot_type }}">
-                            <input type="hidden" name="imp_ptype[]" value="{{ s.program_type }}">
-                            <input type="hidden" name="imp_year[]" value="{{ s.year_of_study }}">
-                            <input type="hidden" name="imp_sec[]" value="{{ s.section }}">
-                        </td>
-                        <td class="small fw-semibold">{{ s.cohort_label }}</td>
-                        <td><span class="badge bg-light text-dark border">Day {{ s.day_label }} &middot; H{{ s.hour_slot
-                                }}</span></td>
-                        <td>
-                            <input type="text" name="imp_label[]" class="form-control form-control-sm"
-                                value="{{ s.subject_label }}">
-                        </td>
-                        <td>
-                            {% if s.is_lab %}
-                            <span class="badge bg-info-subtle text-info-emphasis">Fixed Lab</span>
-                            {% elif s.needs_dept_faculty %}
-                            <span class="badge bg-warning-subtle text-warning-emphasis">Dept-Staffed GE/OE</span>
-                            {% else %}
-                            <span class="badge bg-secondary-subtle text-secondary">External Dept</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            <select name="imp_fac[]" class="form-select form-select-sm">
-                                <option value="">{% if s.is_lab %}— Select Lab Lead —{% else %}External (No Dept
-                                    Staff){% endif %}</option>
-                                {% for f in faculty_list %}
-                                <option value="{{ f.id }}" {% if s.lead_initials and
-                                    f.initials|upper==s.lead_initials|upper %}selected{% endif %}>
-                                    {{ f.initials }} — {{ f.name }}
-                                </option>
-                                {% endfor %}
-                            </select>
-                        </td>
-                        <td>
-                            {% if s.is_lab %}
-                            <select name="imp_assist[]" class="form-select form-select-sm">
-                                <option value="">— None —</option>
-                                {% for f in faculty_list %}
-                                <option value="{{ f.initials }}" {% if s.assist_initials and
-                                    f.initials|upper==s.assist_initials|upper %}selected{% endif %}>
-                                    {{ f.initials }} — {{ f.name }}
-                                </option>
-                                {% endfor %}
-                            </select>
-                            {% else %}
-                            <input type="hidden" name="imp_assist[]" value="">
-                            <span class="text-muted small">—</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </form>
-    {% endif %}
+            <div class="col-lg-3">
+                <button type="submit" id="pdfImportSubmitBtn" class="btn btn-soft btn-sm w-100 py-2">
+                    <i class="bi bi-search me-1"></i>Detect Fixed Slots
+                </button>
+            </div>
+
+            <div class="col-12 mt-1">
+                <div id="pdfImportModeHint" class="small text-muted">
+                    Extracts only fixed Labs, External common hours, and GE/OE periods to lock before running the AI
+                    solver.
+                </div>
+            </div>
+        </form>
+
+        {% if detected_import and detected_import.import_mode != 'full_timetable' %}
+        <!-- MODE 1: Detected Fixed Slots Review -->
+        <hr class="my-4">
+        <form method="POST">
+            <input type="hidden" name="action" value="apply_detected_fixed">
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                <div>
+                    <div class="fw-bold text-primary">
+                        Detected {{ detected_import.slots|length }} Fixed Slot(s)
+                    </div>
+                    <div class="small text-muted">
+                        Source: <strong>{{ detected_import.filename }}</strong> &middot;
+                        {{ detected_import.lab_count }} lab, {{ detected_import.external_count }} external, {{
+                        detected_import.elective_count }} GE/OE
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <select name="target_class_id" class="form-select form-select-sm" style="width: auto;">
+                        <option value="AUTO" selected>Auto-Match Each Row's Class (All Sections)</option>
+                        {% for c in classes %}
+                        <option value="{{ c.id }}">Apply all checked to: {{ c.display_name }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-check form-check-inline small m-0">
+                        <input class="form-check-input" type="checkbox" name="apply_all_year_sections" id="impAllYr">
+                        <label class="form-check-label" for="impAllYr">All sections of year</label>
+                    </div>
+                    <div class="form-check form-check-inline small m-0">
+                        <input class="form-check-input" type="checkbox" name="remove_duplicate_lab_allocs"
+                            id="impCleanLabs" checked>
+                        <label class="form-check-label" for="impCleanLabs">Replace old AI lab rows</label>
+                    </div>
+                    <button type="submit" class="btn btn-navy btn-sm px-3">
+                        <i class="bi bi-check2 me-1"></i>Apply Selected
+                    </button>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <button type="button" class="btn btn-outline-info btn-sm py-1 px-2" onclick="selectDetectedType('lab')">
+                    Select Labs ({{ detected_import.lab_count }})
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2"
+                    onclick="selectDetectedType('external')">
+                    Select External
+                </button>
+                <button type="button" class="btn btn-outline-warning btn-sm py-1 px-2"
+                    onclick="selectDetectedType('elective')">
+                    Select GE/OE
+                </button>
+                <button type="button" class="btn btn-outline-primary btn-sm py-1 px-2"
+                    onclick="selectDetectedType('all')">
+                    Select All
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2"
+                    onclick="selectDetectedType('none')">
+                    Clear All
+                </button>
+            </div>
+
+            <div class="table-responsive border rounded-3" style="max-height: 340px; overflow-y: auto;">
+                <table class="table table-sm table-hover align-middle mb-0" id="detectedSlotsTable">
+                    <thead class="sticky-top">
+                        <tr>
+                            <th style="width: 48px;" class="text-center">Use</th>
+                            <th>Source Class</th>
+                            <th>Slot</th>
+                            <th>Detected Label</th>
+                            <th>Type</th>
+                            <th>Dept Faculty (Lead)</th>
+                            <th>Lab Assist</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in detected_import.slots %}
+                        <tr data-slot-type="{{ s.slot_type }}">
+                            <td class="text-center">
+                                <input type="checkbox" name="include_idx[]" value="{{ loop.index0 }}"
+                                    class="form-check-input detected-chk" {% if s.is_lab or (selected_class and
+                                    s.program_type==selected_class.program_type and
+                                    s.year_of_study==selected_class.year_of_study and (not s.section or
+                                    s.section==selected_class.section)) %}checked{% endif %}>
+                                <input type="hidden" name="imp_day[]" value="{{ s.day_order }}">
+                                <input type="hidden" name="imp_hour[]" value="{{ s.hour_slot }}">
+                                <input type="hidden" name="imp_type[]" value="{{ s.slot_type }}">
+                                <input type="hidden" name="imp_ptype[]" value="{{ s.program_type }}">
+                                <input type="hidden" name="imp_year[]" value="{{ s.year_of_study }}">
+                                <input type="hidden" name="imp_sec[]" value="{{ s.section }}">
+                            </td>
+                            <td class="small fw-semibold">{{ s.cohort_label }}</td>
+                            <td>
+                                <span class="badge bg-secondary-subtle text-body border">
+                                    Day {{ s.day_label }} &middot; H{{ s.hour_slot }}
+                                </span>
+                            </td>
+                            <td>
+                                <input type="text" name="imp_label[]" class="form-control form-control-sm"
+                                    value="{{ s.subject_label }}" placeholder="Subject label">
+                            </td>
+                            <td>
+                                {% if s.is_lab %}
+                                <span class="badge bg-info-subtle text-info-emphasis">Fixed Lab</span>
+                                {% elif s.needs_dept_faculty %}
+                                <span class="badge bg-warning-subtle text-warning-emphasis">Dept GE/OE</span>
+                                {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis">External</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <select name="imp_fac[]" class="form-select form-select-sm">
+                                    <option value="">{% if s.is_lab %}Select Lab Lead{% else %}External (No Dept
+                                        Staff){% endif %}</option>
+                                    {% for f in faculty_list %}
+                                    <option value="{{ f.id }}" {% if s.lead_initials and
+                                        f.initials|upper==s.lead_initials|upper %}selected{% endif %}>
+                                        {{ f.initials }} — {{ f.name }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td>
+                                {% if s.is_lab %}
+                                <select name="imp_assist[]" class="form-select form-select-sm">
+                                    <option value="">None</option>
+                                    {% for f in faculty_list %}
+                                    <option value="{{ f.initials }}" {% if s.assist_initials and
+                                        f.initials|upper==s.assist_initials|upper %}selected{% endif %}>
+                                        {{ f.initials }} — {{ f.name }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                {% else %}
+                                <input type="hidden" name="imp_assist[]" value="">
+                                <span class="text-muted small">&mdash;</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </form>
+        {% endif %}
+    </div>
 </div>
 
 {% if detected_import and detected_import.import_mode == 'full_timetable' %}
-<!-- MODE 2: Full Department Timetable Editor (Left Class Browser + Right 6x5 Grid) -->
+<!-- MODE 2: Full Department Timetable Editor -->
 <form method="POST" id="fullImportForm" onsubmit="return packFullImportJson()" class="mb-4">
     <input type="hidden" name="action" value="apply_full_timetable_import">
     <input type="hidden" name="full_slots_json" id="fullSlotsJson">
 
     <div class="row g-4">
-        <!-- Left Sidebar: Browse Imported Classes -->
         <div class="col-lg-3">
-            <div class="card-soft p-3 h-100">
-                <div class="d-flex justify-content-between align-items-center mb-2 px-1">
-                    <span class="small fw-bold text-uppercase text-muted">
-                        Imported Classes ({{ detected_import.cohorts|length }})
-                    </span>
+            <div class="card-soft h-100">
+                <div class="card-soft-header">
+                    <span class="kpi-label mb-0">Imported Classes ({{ detected_import.cohorts|length }})</span>
                     <span class="badge bg-primary-subtle text-primary">PDF</span>
                 </div>
-                <div class="list-group list-group-flush" id="fullImportClassList"></div>
+                <div class="p-2" id="fullImportClassList"></div>
             </div>
         </div>
 
-        <!-- Right Panel: Header Stats + 6x5 Editable Timetable Grid -->
         <div class="col-lg-9">
-            <!-- Selected Class Header Bar (matching Classes & Pre-Lock layout) -->
-            <div class="card-soft p-3 px-4 mb-3">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="card-soft mb-3">
+                <div class="card-soft-body py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div>
-                        <h5 class="fw-bold mb-0" id="fullActiveClassTitle" style="color: var(--navy);">—</h5>
+                        <h5 class="fw-bold mb-0" id="fullActiveClassTitle">&mdash;</h5>
                         <div class="small text-muted">
-                            Imported from <strong>{{ detected_import.filename }}</strong> &middot; Edit any period
-                            directly before saving
+                            Source: <strong>{{ detected_import.filename }}</strong> &middot; Edit cells directly across
+                            all classes before saving
                         </div>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
-                        <span class="badge rounded-pill bg-secondary-subtle text-secondary px-3 py-2"
-                            id="fullStatFixed">Fixed/Lab: 0 hrs</span>
-                        <span class="badge rounded-pill bg-primary-subtle text-primary px-3 py-2"
-                            id="fullStatTheory">Theory: 0 hrs</span>
+                        <span class="metric-chip" id="fullStatFixed">Fixed/Lab: 0 hrs</span>
+                        <span class="metric-chip text-primary" id="fullStatTheory">Theory: 0 hrs</span>
                         <span class="badge rounded-pill bg-success text-white px-3 py-2" id="fullStatTotal">Total: 0 /
                             30</span>
                     </div>
                 </div>
             </div>
 
-            <!-- 6x5 Editable Timetable Grid Card -->
-            <div class="card-soft p-4">
-                <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div class="card-soft">
+                <div class="card-soft-header">
                     <div>
-                        <h5 class="fw-bold mb-0">
-                            <i class="bi bi-table text-primary me-2"></i>Full Timetable Grid (Manual Edit Mode)
+                        <h5 class="section-title">
+                            <i class="bi bi-table text-primary"></i>
+                            <span>Full Timetable Grid (Manual Edit Mode)</span>
                         </h5>
-                        <div class="small text-muted">
-                            Click any class on the left to browse. All edits across all classes are preserved until you
-                            click <strong>Import Timetable</strong>.
+                        <div class="small text-muted mt-1">
+                            Select any class on the left to review and edit. All changes are retained until you import.
                         </div>
                     </div>
                     <div class="d-flex flex-wrap gap-1 small">
-                        <span class="badge tt-cell-fixed text-dark border">External</span>
+                        <span class="badge tt-cell-fixed border">External</span>
                         <span class="badge bg-warning-subtle text-warning-emphasis border">GE / OE</span>
                         <span class="badge bg-info-subtle text-info-emphasis border">Fixed Lab</span>
-                        <span class="badge bg-white text-dark border">Theory</span>
+                        <span class="badge bg-light text-dark border">Theory</span>
                     </div>
                 </div>
 
-                <div class="table-responsive">
-                    <table class="table table-bordered align-middle text-center mb-3">
-                        <thead class="table-light">
-                            <tr>
-                                <th style="width: 60px;">Day</th>
-                                <th>Hour 1</th>
-                                <th>Hour 2</th>
-                                <th>Hour 3</th>
-                                <th>Hour 4</th>
-                                <th>Hour 5</th>
-                            </tr>
-                        </thead>
-                        <tbody id="fullImportGridBody"></tbody>
-                    </table>
-                </div>
+                <div class="card-soft-body">
+                    <div class="table-responsive mb-3">
+                        <table class="table table-bordered prelock-table align-middle text-center mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width: 64px;">Day</th>
+                                    <th>Hour 1</th>
+                                    <th>Hour 2</th>
+                                    <th>Hour 3</th>
+                                    <th>Hour 4</th>
+                                    <th>Hour 5</th>
+                                </tr>
+                            </thead>
+                            <tbody id="fullImportGridBody"></tbody>
+                        </table>
+                    </div>
 
-                <!-- Save / Import Action Bar -->
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pt-2 border-top">
-                    <div class="d-flex flex-wrap align-items-center gap-3">
-                        <input type="text" name="run_name" class="form-control form-control-sm" style="width: 260px;"
-                            value="Imported Timetable ({{ detected_import.filename }})" placeholder="Timetable Run Name"
-                            required>
-                        <div class="form-check m-0">
-                            <input class="form-check-input" type="checkbox" name="sync_fixed_slots" id="syncFixedChk"
-                                checked>
-                            <label class="form-check-label small fw-semibold" for="syncFixedChk">
-                                Also sync Fixed &amp; Lab periods into Pre-Lock
-                            </label>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pt-3 border-top">
+                        <div class="d-flex flex-wrap align-items-center gap-3">
+                            <input type="text" name="run_name" class="form-control form-control-sm"
+                                style="width: 280px;" value="Imported Timetable ({{ detected_import.filename }})"
+                                placeholder="Enter timetable run name" required>
+                            <div class="form-check m-0">
+                                <input class="form-check-input" type="checkbox" name="sync_fixed_slots"
+                                    id="syncFixedChk" checked>
+                                <label class="form-check-label small fw-semibold" for="syncFixedChk">
+                                    Sync Fixed &amp; Lab periods into Pre-Lock
+                                </label>
+                            </div>
                         </div>
+                        <button type="submit" class="btn btn-navy btn-sm px-4">
+                            <i class="bi bi-check2-circle me-1"></i>Import All Classes &amp; Open Timetable
+                        </button>
                     </div>
-                    <button type="submit" class="btn btn-navy btn-sm px-4">
-                        <i class="bi bi-check2-circle me-1"></i>Import All Classes &amp; Open Timetable
-                    </button>
                 </div>
             </div>
         </div>
@@ -289,68 +419,94 @@
 </form>
 {% endif %}
 
+<!-- Main Split Workspace: Class Directory (Left) + Section Setup (Right) -->
 <div class="row g-4">
-    <!-- Left Sidebar: Active Classes + Add Section -->
+    <!-- Left Sidebar: Active Classes & Add Section -->
     <div class="col-lg-3">
-        <div class="card-soft p-3 mb-4">
-            <h6 class="fw-bold text-muted text-uppercase small px-2 mb-2">Active Classes ({{ classes|length }})</h6>
-            <div class="list-group list-group-flush">
+        <div class="card-soft mb-4">
+            <div class="card-soft-header">
+                <span class="kpi-label mb-0">Active Classes</span>
+                <span class="badge bg-primary-subtle text-primary rounded-pill">{{ classes|length }}</span>
+            </div>
+            <div class="p-2 d-flex flex-column gap-1">
                 {% for c in classes %}
-                <div class="list-group-item px-2 py-2 bg-transparent d-flex justify-content-between align-items-center">
+                {% set is_curr = selected_class and selected_class.id == c.id %}
+                <div
+                    class="class-nav-item px-2 py-2 d-flex justify-content-between align-items-center {% if is_curr %}is-active{% endif %}">
                     <a href="{{ url_for('classes_setup', class_id=c.id) }}"
-                        class="text-decoration-none flex-grow-1 {% if selected_class and selected_class.id == c.id %}fw-bold text-primary{% else %}text-dark{% endif %}">
-                        <div>{{ c.display_name }}</div>
-                        <div class="small text-muted">Sem {{ c.semester_number }} &middot; {{ c.syllabus.name }}</div>
+                        class="text-decoration-none flex-grow-1 pe-2">
+                        <div
+                            class="small {% if is_curr %}fw-bold text-primary{% else %}fw-semibold text-body{% endif %}">
+                            {{ c.display_name }}
+                        </div>
+                        <div class="text-muted" style="font-size: 0.74rem;">
+                            Sem {{ c.semester_number }} &middot; {{ c.syllabus.name }}
+                        </div>
                     </a>
                     <form method="POST" onsubmit="return confirm('Remove {{ c.display_name }}?');">
                         <input type="hidden" name="action" value="delete_class">
                         <input type="hidden" name="class_id" value="{{ c.id }}">
-                        <button type="submit" class="btn btn-sm btn-link text-danger p-1"><i
-                                class="bi bi-trash"></i></button>
+                        <button type="submit" class="btn btn-sm btn-link text-danger p-1 opacity-75"
+                            title="Remove class" aria-label="Remove {{ c.display_name }}">
+                            <i class="bi bi-trash"></i>
+                        </button>
                     </form>
                 </div>
+                {% else %}
+                <div class="text-center text-muted small py-3">No active classes configured.</div>
                 {% endfor %}
             </div>
         </div>
 
-        <div class="card-soft p-3">
-            <h6 class="fw-bold mb-3"><i class="bi bi-plus-circle text-primary me-1"></i>Add Class / Section</h6>
-            <form method="POST" class="row g-2">
-                <input type="hidden" name="action" value="add_class">
-                <input type="hidden" name="academic_year" value="2026-27">
-                <input type="hidden" name="semester_type" value="EVEN">
-                <div class="col-6">
-                    <label class="form-label small fw-semibold">Program</label>
-                    <select name="program_type" class="form-select form-select-sm">
-                        <option value="UG">B.Com CA</option>
-                        <option value="PG">M.Com CA</option>
-                    </select>
-                </div>
-                <div class="col-3">
-                    <label class="form-label small fw-semibold">Year</label>
-                    <select name="year_of_study" class="form-select form-select-sm">
-                        <option value="1">I</option>
-                        <option value="2">II</option>
-                        <option value="3">III</option>
-                    </select>
-                </div>
-                <div class="col-3">
-                    <label class="form-label small fw-semibold">Sec</label>
-                    <input type="text" name="section" class="form-control form-control-sm" value="D" maxlength="4"
-                        required>
-                </div>
-                <div class="col-12">
-                    <label class="form-label small fw-semibold">Syllabus Version</label>
-                    <select name="syllabus_version_id" class="form-select form-select-sm">
-                        {% for sv in syllabi %}
-                        <option value="{{ sv.id }}">{{ sv.name }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-12 mt-2">
-                    <button type="submit" class="btn btn-soft btn-sm w-100">Add Section</button>
-                </div>
-            </form>
+        <div class="card-soft">
+            <div class="card-soft-header">
+                <h6 class="section-title fs-6">
+                    <i class="bi bi-plus-circle text-primary"></i>
+                    <span>Add Class / Section</span>
+                </h6>
+            </div>
+            <div class="card-soft-body">
+                <form method="POST" class="row g-2">
+                    <input type="hidden" name="action" value="add_class">
+                    <input type="hidden" name="academic_year" value="2026-27">
+                    <input type="hidden" name="semester_type" value="EVEN">
+
+                    <div class="col-6">
+                        <label class="form-label" for="addProgSelect">Program</label>
+                        <select name="program_type" id="addProgSelect" class="form-select form-select-sm">
+                            <option value="UG">B.Com CA</option>
+                            <option value="PG">M.Com CA</option>
+                        </select>
+                    </div>
+                    <div class="col-3">
+                        <label class="form-label" for="addYearSelect">Year</label>
+                        <select name="year_of_study" id="addYearSelect" class="form-select form-select-sm">
+                            <option value="1">I</option>
+                            <option value="2">II</option>
+                            <option value="3">III</option>
+                        </select>
+                    </div>
+                    <div class="col-3">
+                        <label class="form-label" for="addSecInput">Sec</label>
+                        <input type="text" name="section" id="addSecInput"
+                            class="form-control form-control-sm text-center" value="D" maxlength="4" placeholder="Sec"
+                            required>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="addSyllabusSelect">Syllabus Version</label>
+                        <select name="syllabus_version_id" id="addSyllabusSelect" class="form-select form-select-sm">
+                            {% for sv in syllabi %}
+                            <option value="{{ sv.id }}">{{ sv.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 mt-2">
+                        <button type="submit" class="btn btn-soft btn-sm w-100">
+                            <i class="bi bi-plus-lg me-1"></i>Add Section
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 
@@ -358,428 +514,463 @@
     <div class="col-lg-9">
         {% if selected_class %}
         {% set total_used = total_fixed + total_dept %}
-        <div class="card-soft p-3 px-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div>
-                <h4 class="fw-bold mb-0" style="color: var(--navy);">{{ selected_class.display_name }}</h4>
-                <div class="small text-muted">
-                    Semester {{ selected_class.semester_number }} &middot; Bound to <strong>{{
-                        selected_class.syllabus.name }}</strong>
+
+        <!-- Selected Class Summary Bar -->
+        <div class="card-soft mb-4">
+            <div class="card-soft-body py-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h4 class="fw-bold mb-0">{{ selected_class.display_name }}</h4>
+                    <div class="small text-muted mt-1">
+                        Semester {{ selected_class.semester_number }} &middot;
+                        Syllabus: <strong>{{ selected_class.syllabus.name }}</strong>
+                    </div>
                 </div>
-            </div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge bg-secondary-subtle text-dark rounded-pill px-3 py-2">Fixed Slots: {{ total_fixed }}
-                    hrs</span>
-                <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2">Solver Subjects: {{ total_dept
-                    }} hrs</span>
-                <span
-                    class="badge {% if total_used == 30 %}bg-success{% elif total_used > 30 %}bg-danger{% else %}bg-warning text-dark{% endif %} rounded-pill px-3 py-2">
-                    Total: {{ total_used }} / 30
-                </span>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="metric-chip">
+                        <i class="bi bi-lock-fill text-secondary"></i>Fixed: {{ total_fixed }} hrs
+                    </span>
+                    <span class="metric-chip">
+                        <i class="bi bi-cpu text-primary"></i>Solver: {{ total_dept }} hrs
+                    </span>
+                    <span
+                        class="badge rounded-pill px-3 py-2 {% if total_used == 30 %}bg-success{% elif total_used > 30 %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                        Total: {{ total_used }} / 30 hrs
+                    </span>
+                </div>
             </div>
         </div>
 
-        <!-- Step 1: Pre-Lock Fixed Slots (External, GE/OE & Shared Labs) -->
-        <div class="card-soft p-4 mb-4">
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-                <div>
-                    <h5 class="fw-bold mb-0"><i class="bi bi-lock-fill text-secondary me-2"></i>1. Pre-Lock Fixed
-                        Periods (External, GE / OE &amp; Shared Labs)</h5>
-                    <div class="small text-muted">Leave faculty as <strong>External</strong> for
-                        Tamil/English/Maths/EVS/HE/Ethics. Select a <strong>Lead</strong> for GE/OE or Labs, and set
-                        <strong>+ Lab Assist</strong> per hour for shared lab slots.
+        <!-- Step 1: Pre-Lock Fixed Slots -->
+        <div class="card-soft mb-4">
+            <div class="card-soft-header">
+                <div class="d-flex align-items-start gap-2">
+                    <span class="step-pill mt-1">1</span>
+                    <div>
+                        <h5 class="section-title">Pre-Lock Fixed Periods (External, GE / OE &amp; Shared Labs)</h5>
+                        <div class="small text-muted mt-1">
+                            Leave staff as <strong>External / None</strong> for common non-department papers. Select a
+                            <strong>Lead</strong> for GE/OE or Labs, and optionally add per-hour <strong>Lab
+                                Assist</strong>.
+                        </div>
                     </div>
                 </div>
             </div>
 
-            {% if external_checklist %}
-            <div class="d-flex flex-wrap gap-2 mb-3">
-                {% for item in external_checklist %}
-                <span
-                    class="badge rounded-pill px-3 py-2 {% if item.placed == item.required %}bg-success-subtle text-success border border-success-subtle{% else %}bg-warning-subtle text-warning-emphasis border border-warning-subtle{% endif %}">
-                    {{ item.acronym }}: {{ item.placed }} / {{ item.required }} hrs{% if item.needs_dept_faculty %}
-                    (Dept Staff){% endif %}
-                </span>
-                {% endfor %}
+            <div class="card-soft-body">
+                {% if external_checklist %}
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    {% for item in external_checklist %}
+                    <span
+                        class="badge rounded-pill px-3 py-2 {% if item.placed == item.required %}bg-success-subtle text-success border border-success-subtle{% else %}bg-warning-subtle text-warning-emphasis border border-warning-subtle{% endif %}">
+                        <i
+                            class="bi {% if item.placed == item.required %}bi-check-circle-fill{% else %}bi-clock{% endif %} me-1"></i>
+                        {{ item.acronym }}: {{ item.placed }} / {{ item.required }} hrs{% if item.needs_dept_faculty %}
+                        (Dept Staff){% endif %}
+                    </span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <form method="POST">
+                    <input type="hidden" name="action" value="save_fixed_slots">
+                    <input type="hidden" name="class_id" value="{{ selected_class.id }}">
+
+                    <div class="table-responsive mb-3">
+                        <table class="table table-bordered prelock-table align-middle text-center mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width: 64px;">Day</th>
+                                    <th>Hour 1</th>
+                                    <th>Hour 2</th>
+                                    <th>Hour 3</th>
+                                    <th>Hour 4</th>
+                                    <th>Hour 5</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for d in range(6) %}
+                                <tr>
+                                    <th class="day-badge-cell">{{ day_labels[d] }}</th>
+                                    {% for h in [1,2,3,4,5] %}
+                                    {% set fs = fixed_grid.get((d, h)) %}
+                                    <td
+                                        class="{% if fs and fs.is_lab_slot %}tt-cell-lab{% elif fs and fs.faculty_id %}bg-warning-subtle{% elif fs %}tt-cell-fixed{% endif %}">
+                                        <input type="text" name="fix_{{ d }}_{{ h }}"
+                                            value="{{ fs.subject_label if fs else '' }}" list="fixedHints"
+                                            placeholder="Open"
+                                            class="form-control form-control-sm prelock-cell-input mb-1">
+                                        <select name="fix_fac_{{ d }}_{{ h }}"
+                                            class="form-select form-select-sm prelock-cell-select text-muted mb-1">
+                                            <option value="">External / None</option>
+                                            {% for f in faculty_list %}
+                                            <option value="{{ f.id }}" {% if fs and fs.faculty_id==f.id %}selected{%
+                                                endif %}>
+                                                {{ f.initials }}
+                                            </option>
+                                            {% endfor %}
+                                        </select>
+                                        <select name="fix_assist_{{ d }}_{{ h }}"
+                                            class="form-select form-select-sm prelock-cell-select text-info-emphasis">
+                                            <option value="">+ Lab Assist</option>
+                                            {% for f in faculty_list %}
+                                            <option value="{{ f.initials }}" {% if fs and fs.assist_faculty_initials and
+                                                fs.assist_faculty_initials|upper==f.initials|upper %}selected{% endif
+                                                %}>
+                                                + {{ f.initials }}
+                                            </option>
+                                            {% endfor %}
+                                        </select>
+                                    </td>
+                                    {% endfor %}
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <datalist id="fixedHints">
+                        <option value="Tamil">
+                        <option value="English">
+                        <option value="Allied Maths">
+                        <option value="EVS">
+                        <option value="HE">
+                        <option value="Religion / Ethics">
+                        <option value="GE-TQM">
+                        <option value="OE">
+                        <option value="LAB-C">
+                        <option value="LAB-Excel">
+                        <option value="LAB-R">
+                        <option value="Tally LAB">
+                        <option value="LAB-Python">
+                        <option value="SPSS LAB">
+                    </datalist>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pt-2 border-top">
+                        <div class="form-check m-0">
+                            <input class="form-check-input" type="checkbox" name="apply_all_sections" id="applyAll">
+                            <label class="form-check-label small fw-semibold" for="applyAll">
+                                Copy fixed time slots to all Year {{ selected_class.year_of_study }} sections (keeps
+                                GE/OE &amp; Lab faculty separate per section)
+                            </label>
+                        </div>
+                        <button type="submit" class="btn btn-navy btn-sm px-4">
+                            <i class="bi bi-lock me-1"></i>Save Locked Slots
+                        </button>
+                    </div>
+                </form>
             </div>
-            {% endif %}
+        </div>
 
-            <form method="POST">
-                <input type="hidden" name="action" value="save_fixed_slots">
-                <input type="hidden" name="class_id" value="{{ selected_class.id }}">
+        <!-- Step 2: Department Subject Allotments -->
+        <div class="card-soft">
+            <div class="card-soft-header">
+                <div class="d-flex align-items-start gap-2">
+                    <span class="step-pill mt-1">2</span>
+                    <div>
+                        <h5 class="section-title">Department Subject Allotments (AI-Scheduled)</h5>
+                        <div class="small text-muted mt-1">
+                            <strong>Theory:</strong> assign 1 or 2 staff across separate hours.
+                            <strong>Labs:</strong> assign a Lab Lead and per-hour assisting staff across continuous
+                            blocks.
+                        </div>
+                    </div>
+                </div>
+                <span class="metric-chip">
+                    Dept: {{ total_dept }} hrs &middot; Total: {{ total_fixed + total_dept }} / 30
+                </span>
+            </div>
 
-                <div class="table-responsive">
-                    <table class="table table-bordered align-middle text-center mb-3">
-                        <thead class="table-light">
+            <div class="card-soft-body">
+                <!-- Existing Allotments Table -->
+                <div class="table-responsive border rounded-3 mb-4">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead>
                             <tr>
-                                <th style="width: 60px;">Day</th>
-                                <th>Hour 1</th>
-                                <th>Hour 2</th>
-                                <th>Hour 3</th>
-                                <th>Hour 4</th>
-                                <th>Hour 5</th>
+                                <th style="min-width: 140px;">Subject</th>
+                                <th style="min-width: 190px;">Staff 1 / Lab Lead</th>
+                                <th style="width: 82px;" class="text-center">Hrs / Blks</th>
+                                <th style="min-width: 190px;">Staff 2 (Theory) / Lab Assist</th>
+                                <th style="width: 74px;" class="text-center">Hrs 2</th>
+                                <th style="width: 68px;" class="text-center">Total</th>
+                                <th style="width: 110px;" class="text-end">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {% for d in range(6) %}
+                            {% for item in subject_allotments %}
                             <tr>
-                                <th class="table-light fw-bold">{{ day_labels[d] }}</th>
-                                {% for h in [1,2,3,4,5] %}
-                                {% set fs = fixed_grid.get((d, h)) %}
-                                <td
-                                    class="p-1 {% if fs and fs.is_lab_slot %}bg-info-subtle{% elif fs and fs.faculty_id %}bg-warning-subtle{% elif fs %}tt-cell-fixed{% endif %}">
-                                    <input type="text" name="fix_{{ d }}_{{ h }}"
-                                        value="{{ fs.subject_label if fs else '' }}" list="fixedHints"
-                                        placeholder="Open"
-                                        class="form-control form-control-sm text-center border-0 bg-transparent fw-semibold mb-1">
-                                    <select name="fix_fac_{{ d }}_{{ h }}"
-                                        class="form-select form-select-sm py-0 text-muted mb-1"
-                                        style="font-size: 0.72rem;">
-                                        <option value="">External / None</option>
+                                <td>
+                                    <form id="allot-{{ item.a1.id }}" method="POST" class="d-none">
+                                        <input type="hidden" name="action" value="save_subject_allotment">
+                                        <input type="hidden" name="alloc_id_1" value="{{ item.a1.id }}">
+                                        <input type="hidden" name="alloc_id_2"
+                                            value="{{ item.a2.id if item.a2 else '' }}">
+                                    </form>
+                                    <div class="fw-semibold">
+                                        {{ item.subject_label }}
+                                        {% if item.is_lab %}
+                                        <span class="badge bg-info-subtle text-info-emphasis ms-1">LAB {{
+                                            item.block_size }}h</span>
+                                        {% endif %}
+                                    </div>
+                                    <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+                                        <span class="badge rounded-pill badge-stream-{{ item.stream|lower }}">{{
+                                            item.stream }}</span>
+                                        {% if item.combined_group %}
+                                        <span class="small text-muted">{{ item.combined_group }}</span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <select name="lead_faculty_id_1" form="allot-{{ item.a1.id }}"
+                                        class="form-select form-select-sm" required>
                                         {% for f in faculty_list %}
-                                        <option value="{{ f.id }}" {% if fs and fs.faculty_id==f.id %}selected{% endif
-                                            %}>
-                                            {{ f.initials }}
-                                        </option>
-                                        {% endfor %}
-                                    </select>
-                                    <select name="fix_assist_{{ d }}_{{ h }}"
-                                        class="form-select form-select-sm py-0 text-info-emphasis"
-                                        style="font-size: 0.68rem;">
-                                        <option value="">+ Lab Assist</option>
-                                        {% for f in faculty_list %}
-                                        <option value="{{ f.initials }}" {% if fs and fs.assist_faculty_initials and
-                                            fs.assist_faculty_initials|upper==f.initials|upper %}selected{% endif %}>
-                                            + {{ f.initials }}
+                                        {% set used = faculty_load.get(f.initials, 0) %}
+                                        <option value="{{ f.id }}" {% if f.id==item.a1.lead_faculty_id %}selected{%
+                                            endif %}>
+                                            {{ f.initials }} — {{ f.name }} ({{ used }}/{{ f.max_hours }})
                                         </option>
                                         {% endfor %}
                                     </select>
                                 </td>
-                                {% endfor %}
+
+                                <td>
+                                    <input type="number" name="times_1" form="allot-{{ item.a1.id }}"
+                                        class="form-control form-control-sm text-center" min="1" max="10"
+                                        value="{{ item.a1.times_per_cycle }}" required>
+                                    {% if item.is_lab %}
+                                    <div class="text-center text-muted mt-1" style="font-size: 0.7rem;">&times; {{
+                                        item.block_size }}h blk</div>
+                                    {% endif %}
+                                </td>
+
+                                {% if item.is_lab %}
+                                <td colspan="2">
+                                    <div class="d-flex flex-column gap-1">
+                                        {% for selected_ini in item.assist_slots %}
+                                        <div class="input-group input-group-sm">
+                                            <span class="input-group-text py-0 px-2 bg-info-subtle text-info-emphasis"
+                                                style="font-size: 0.72rem; min-width: 70px;">
+                                                Hr {{ loop.index }} Assist
+                                            </span>
+                                            <select name="assist_slot[]" form="allot-{{ item.a1.id }}"
+                                                class="form-select form-select-sm">
+                                                <option value="">None (Lead Only)</option>
+                                                {% for f in faculty_list %}
+                                                {% set used = faculty_load.get(f.initials, 0) %}
+                                                <option value="{{ f.initials }}" {% if f.initials|upper==selected_ini
+                                                    %}selected{% endif %}>
+                                                    {{ f.initials }} — {{ f.name }} ({{ used }}/{{ f.max_hours }})
+                                                </option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </td>
+                                {% else %}
+                                <td>
+                                    <select name="lead_faculty_id_2" form="allot-{{ item.a1.id }}"
+                                        class="form-select form-select-sm">
+                                        <option value="">Single Staff</option>
+                                        {% for f in faculty_list %}
+                                        {% set used = faculty_load.get(f.initials, 0) %}
+                                        <option value="{{ f.id }}" {% if item.a2 and f.id==item.a2.lead_faculty_id
+                                            %}selected{% endif %}>
+                                            {{ f.initials }} — {{ f.name }} ({{ used }}/{{ f.max_hours }})
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+
+                                <td>
+                                    <input type="number" name="times_2" form="allot-{{ item.a1.id }}"
+                                        class="form-control form-control-sm text-center" min="0" max="10"
+                                        value="{{ item.a2.times_per_cycle if item.a2 else 0 }}">
+                                </td>
+                                {% endif %}
+
+                                <td class="text-center">
+                                    <span class="badge bg-secondary-subtle text-body border">{{ item.total_hours
+                                        }}h</span>
+                                </td>
+
+                                <td class="text-end text-nowrap">
+                                    <button type="submit" form="allot-{{ item.a1.id }}"
+                                        class="btn btn-sm btn-navy py-1 px-2 me-1" title="Save allotment">
+                                        Save
+                                    </button>
+                                    <form method="POST" class="d-inline"
+                                        onsubmit="return confirm('Remove {{ item.subject_label }}?');">
+                                        <input type="hidden" name="action" value="delete_allocation">
+                                        <input type="hidden" name="alloc_id_1" value="{{ item.a1.id }}">
+                                        <input type="hidden" name="alloc_id_2"
+                                            value="{{ item.a2.id if item.a2 else '' }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2"
+                                            title="Remove subject" aria-label="Remove {{ item.subject_label }}">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="7" class="text-center text-muted small py-4">
+                                    No solver subjects assigned yet. Add a subject allotment below.
+                                </td>
                             </tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
 
-                <datalist id="fixedHints">
-                    <option value="Tamil">
-                    <option value="English">
-                    <option value="Allied Maths">
-                    <option value="EVS">
-                    <option value="HE">
-                    <option value="Religion / Ethics">
-                    <option value="GE-TQM">
-                    <option value="OE">
-                    <option value="LAB-C">
-                    <option value="LAB-Excel">
-                    <option value="LAB-R">
-                    <option value="Tally LAB">
-                    <option value="LAB-Python">
-                    <option value="SPSS LAB">
-                </datalist>
-
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="apply_all_sections" id="applyAll">
-                        <label class="form-check-label small fw-semibold" for="applyAll">
-                            Copy fixed time slots to all Year {{ selected_class.year_of_study }} sections (keeps GE/OE
-                            &amp;
-                            Lab faculty separate per section)
-                        </label>
+                <!-- Add New Subject Allotment Panel -->
+                <div class="subform-surface p-3">
+                    <div class="fw-bold small mb-3 d-flex align-items-center gap-2">
+                        <i class="bi bi-plus-square-fill text-primary"></i>
+                        <span>Add Subject Allotment</span>
                     </div>
-                    <button type="submit" class="btn btn-navy btn-sm px-4">
-                        <i class="bi bi-lock me-1"></i>Save Locked Slots
-                    </button>
-                </div>
-            </form>
-        </div>
 
-        <!-- Step 2: Manual Subject-to-Staff Allotment (Theory Split + Lab Per-Hour Assist) -->
-        <div class="card-soft p-4">
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-1 gap-2">
-                <h5 class="fw-bold mb-0"><i class="bi bi-journal-check text-primary me-2"></i>2. Department Subject
-                    Allotments (AI-Scheduled)</h5>
-                <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2">
-                    Dept: {{ total_dept }} hrs &middot; Total: {{ total_fixed + total_dept }} / 30
-                </span>
-            </div>
-            <div class="small text-muted mb-3">
-                <strong>Theory:</strong> split hours across 1 or 2 staff (scheduled in different hours).
-                <strong>Labs:</strong> choose the Lab Lead and set the assisting staff for each continuous hour (Hr 1,
-                Hr 2, ...).
-            </div>
+                    <form method="POST" class="row g-3 align-items-end">
+                        <input type="hidden" name="action" value="add_allocation">
+                        <input type="hidden" name="class_id" value="{{ selected_class.id }}">
 
-            <!-- Existing Allotments (Inline Dropdown Editing) -->
-            <div class="table-responsive mb-4">
-                <table class="table table-sm table-hover align-middle">
-                    <thead class="table-light">
-                        <tr>
-                            <th style="min-width: 130px;">Subject</th>
-                            <th style="min-width: 185px;">Staff 1 / Lab Lead</th>
-                            <th style="width: 78px;" class="text-center">Hrs / Blks</th>
-                            <th style="min-width: 185px;">Staff 2 (Theory) / Lab Assist</th>
-                            <th style="width: 72px;" class="text-center">Hrs 2</th>
-                            <th style="width: 65px;" class="text-center">Total</th>
-                            <th style="width: 105px;" class="text-end">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for item in subject_allotments %}
-                        <tr>
-                            <td>
-                                <form id="allot-{{ item.a1.id }}" method="POST" class="d-none">
-                                    <input type="hidden" name="action" value="save_subject_allotment">
-                                    <input type="hidden" name="alloc_id_1" value="{{ item.a1.id }}">
-                                    <input type="hidden" name="alloc_id_2" value="{{ item.a2.id if item.a2 else '' }}">
-                                </form>
-                                <div class="fw-semibold">
-                                    {{ item.subject_label }}
-                                    {% if item.is_lab %}
-                                    <span class="badge bg-info-subtle text-info-emphasis ms-1">LAB {{ item.block_size
-                                        }}h</span>
-                                    {% endif %}
-                                </div>
-                                <div class="small text-muted">
-                                    <span class="badge rounded-pill badge-stream-{{ item.stream|lower }}">{{ item.stream
-                                        }}</span>
-                                    {% if item.combined_group %}
-                                    <span class="ms-1">{{ item.combined_group }}</span>
-                                    {% endif %}
-                                </div>
-                            </td>
+                        {% if syllabus_dept_courses %}
+                        <div class="col-md-4">
+                            <label class="form-label" for="syllabusPicker">Pick from Syllabus</label>
+                            <select id="syllabusPicker" class="form-select form-select-sm"
+                                onchange="fillFromSyllabus(this)">
+                                <option value="">Select Course (Auto-Fill)</option>
+                                {% for sc in syllabus_dept_courses %}
+                                <option value="{{ sc.acronym }}"
+                                    data-stream="{{ sc.stream if sc.stream is defined and sc.stream else 'Commerce' }}"
+                                    data-hrs="{{ sc.hours_per_week }}"
+                                    data-lab="{{ '1' if (sc.is_lab is defined and sc.is_lab) or ('lab' in sc.title|lower) else '0' }}">
+                                    {{ sc.acronym }} — {{ sc.title }} ({{ sc.hours_per_week }}h)
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        {% endif %}
 
-                            <td>
-                                <select name="lead_faculty_id_1" form="allot-{{ item.a1.id }}"
-                                    class="form-select form-select-sm" required>
-                                    {% for f in faculty_list %}
-                                    {% set used = faculty_load.get(f.initials, 0) %}
-                                    <option value="{{ f.id }}" {% if f.id==item.a1.lead_faculty_id %}selected{% endif
-                                        %}>
-                                        {{ f.initials }} — {{ f.name }} ({{ used }}/{{ f.max_hours }})
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                            </td>
+                        <div class="col-md-3">
+                            <label class="form-label" for="addSubjLabel">Subject Acronym</label>
+                            <input type="text" name="subject_label" id="addSubjLabel"
+                                class="form-control form-control-sm" placeholder="Enter subject acronym" required>
+                        </div>
 
-                            <td>
-                                <input type="number" name="times_1" form="allot-{{ item.a1.id }}"
-                                    class="form-control form-control-sm text-center" min="1" max="10"
-                                    value="{{ item.a1.times_per_cycle }}" required>
-                                {% if item.is_lab %}
-                                <div class="text-center text-muted" style="font-size: 0.7rem;">&times; {{
-                                    item.block_size }}h blk</div>
-                                {% endif %}
-                            </td>
+                        <div class="col-md-2">
+                            <label class="form-label" for="addStream">Stream</label>
+                            <select name="stream" id="addStream" class="form-select form-select-sm">
+                                <option value="Commerce">Commerce</option>
+                                <option value="Computer">Computer</option>
+                                <option value="Hybrid">Hybrid</option>
+                            </select>
+                        </div>
 
-                            {% if item.is_lab %}
-                            <!-- Lab Row: Per-Hour Assistant Dropdowns -->
-                            <td colspan="2">
-                                <div class="d-flex flex-column gap-1">
-                                    {% for selected_ini in item.assist_slots %}
+                        <div class="col-md-2">
+                            <label class="form-label" for="addBlockSize">Block Size</label>
+                            <select name="block_size" id="addBlockSize" class="form-select form-select-sm"
+                                onchange="toggleLabAssistFields()">
+                                <option value="1">1 hr (Theory)</option>
+                                <option value="2">2 hrs (Lab)</option>
+                                <option value="3">3 hrs (Lab)</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-1 text-center">
+                            <label class="form-label d-block" for="addIsLab">Lab</label>
+                            <input type="checkbox" name="is_lab" id="addIsLab" class="form-check-input mt-1"
+                                onchange="toggleLabAssistFields()">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label" id="addStaff1Label" for="addLeadFacSelect">Staff 1
+                                (Primary)</label>
+                            <select name="lead_faculty_id" id="addLeadFacSelect" class="form-select form-select-sm"
+                                required>
+                                {% for f in faculty_list %}
+                                {% set used = faculty_load.get(f.initials, 0) %}
+                                <option value="{{ f.id }}">{{ f.initials }} — {{ f.name }} ({{ used }}/{{ f.max_hours
+                                    }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-2">
+                            <label class="form-label" id="addTimes1Label" for="addTimes1">Staff 1 Hrs</label>
+                            <input type="number" name="times_per_cycle" id="addTimes1"
+                                class="form-control form-control-sm" value="3" min="1" max="10" required>
+                        </div>
+
+                        <!-- Theory Mode: Staff 2 Split -->
+                        <div class="col-md-4 theory-only-field">
+                            <label class="form-label" for="addSecondFacSelect">Staff 2 (Optional Split)</label>
+                            <select name="second_faculty_id" id="addSecondFacSelect" class="form-select form-select-sm">
+                                <option value="">Single Staff</option>
+                                {% for f in faculty_list %}
+                                {% set used = faculty_load.get(f.initials, 0) %}
+                                <option value="{{ f.id }}">{{ f.initials }} — {{ f.name }} ({{ used }}/{{ f.max_hours
+                                    }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-2 theory-only-field">
+                            <label class="form-label" for="addTimes2">Staff 2 Hrs</label>
+                            <input type="number" name="second_times_per_cycle" id="addTimes2"
+                                class="form-control form-control-sm" value="0" min="0" max="10">
+                        </div>
+
+                        <!-- Lab Mode: Per-Hour Assistant Dropdowns -->
+                        <div class="col-md-6 lab-only-field d-none">
+                            <label class="form-label">Lab Assisting Staff (Per Continuous Hour)</label>
+                            <div class="row g-2" id="addLabAssistContainer">
+                                {% for slot_num in [1, 2, 3] %}
+                                <div class="col-md-6 add-assist-slot-wrap" data-slot="{{ slot_num }}">
                                     <div class="input-group input-group-sm">
                                         <span class="input-group-text py-0 px-2 bg-info-subtle text-info-emphasis"
-                                            style="font-size: 0.72rem; min-width: 68px;">
-                                            Hr {{ loop.index }} Assist
+                                            style="font-size: 0.72rem;">
+                                            Hr {{ slot_num }}
                                         </span>
-                                        <select name="assist_slot[]" form="allot-{{ item.a1.id }}"
-                                            class="form-select form-select-sm">
-                                            <option value="">— None (Lead Only) —</option>
+                                        <select name="add_assist_slot[]" class="form-select form-select-sm">
+                                            <option value="">None</option>
                                             {% for f in faculty_list %}
                                             {% set used = faculty_load.get(f.initials, 0) %}
-                                            <option value="{{ f.initials }}" {% if f.initials|upper==selected_ini
-                                                %}selected{% endif %}>
-                                                {{ f.initials }} — {{ f.name }} ({{ used }}/{{ f.max_hours }})
-                                            </option>
+                                            <option value="{{ f.initials }}">{{ f.initials }} — {{ f.name }} ({{ used
+                                                }}/{{ f.max_hours }})</option>
                                             {% endfor %}
                                         </select>
                                     </div>
-                                    {% endfor %}
                                 </div>
-                            </td>
-                            {% else %}
-                            <!-- Theory Row: Optional Staff 2 Split -->
-                            <td>
-                                <select name="lead_faculty_id_2" form="allot-{{ item.a1.id }}"
-                                    class="form-select form-select-sm">
-                                    <option value="">— Single Staff —</option>
-                                    {% for f in faculty_list %}
-                                    {% set used = faculty_load.get(f.initials, 0) %}
-                                    <option value="{{ f.id }}" {% if item.a2 and f.id==item.a2.lead_faculty_id
-                                        %}selected{% endif %}>
-                                        {{ f.initials }} — {{ f.name }} ({{ used }}/{{ f.max_hours }})
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                            </td>
-
-                            <td>
-                                <input type="number" name="times_2" form="allot-{{ item.a1.id }}"
-                                    class="form-control form-control-sm text-center" min="0" max="10"
-                                    value="{{ item.a2.times_per_cycle if item.a2 else 0 }}">
-                            </td>
-                            {% endif %}
-
-                            <td class="text-center">
-                                <span class="badge bg-light text-dark border">{{ item.total_hours }}h</span>
-                            </td>
-
-                            <td class="text-end text-nowrap">
-                                <button type="submit" form="allot-{{ item.a1.id }}"
-                                    class="btn btn-sm btn-navy py-0 px-2 me-1" title="Save allotment">
-                                    Save
-                                </button>
-                                <form method="POST" class="d-inline"
-                                    onsubmit="return confirm('Remove {{ item.subject_label }}?');">
-                                    <input type="hidden" name="action" value="delete_allocation">
-                                    <input type="hidden" name="alloc_id_1" value="{{ item.a1.id }}">
-                                    <input type="hidden" name="alloc_id_2" value="{{ item.a2.id if item.a2 else '' }}">
-                                    <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="Remove">
-                                        <i class="bi bi-x-circle"></i>
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
-                        {% else %}
-                        <tr>
-                            <td colspan="7" class="text-center text-muted small py-3">
-                                No solver subjects assigned yet. Add one below.
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- Add New Subject Allotment (Theory Split OR Lab Per-Hour Assist) -->
-            <form method="POST" class="row g-2 align-items-end bg-light p-3 rounded-3">
-                <input type="hidden" name="action" value="add_allocation">
-                <input type="hidden" name="class_id" value="{{ selected_class.id }}">
-
-                {% if syllabus_dept_courses %}
-                <div class="col-md-4">
-                    <label class="form-label small fw-semibold">Pick from Syllabus</label>
-                    <select id="syllabusPicker" class="form-select form-select-sm" onchange="fillFromSyllabus(this)">
-                        <option value="">— Select Course (Auto-Fill) —</option>
-                        {% for sc in syllabus_dept_courses %}
-                        <option value="{{ sc.acronym }}"
-                            data-stream="{{ sc.stream if sc.stream is defined and sc.stream else 'Commerce' }}"
-                            data-hrs="{{ sc.hours_per_week }}"
-                            data-lab="{{ '1' if (sc.is_lab is defined and sc.is_lab) or ('lab' in sc.title|lower) else '0' }}">
-                            {{ sc.acronym }} — {{ sc.title }} ({{ sc.hours_per_week }}h)
-                        </option>
-                        {% endfor %}
-                    </select>
-                </div>
-                {% endif %}
-
-                <div class="col-md-3">
-                    <label class="form-label small fw-semibold">Subject Acronym</label>
-                    <input type="text" name="subject_label" id="addSubjLabel" class="form-control form-control-sm"
-                        placeholder="e.g. F.AC or LAB-C" required>
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label small fw-semibold">Stream</label>
-                    <select name="stream" id="addStream" class="form-select form-select-sm">
-                        <option value="Commerce">Commerce</option>
-                        <option value="Computer">Computer</option>
-                        <option value="Hybrid">Hybrid</option>
-                    </select>
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label small fw-semibold">Block Size</label>
-                    <select name="block_size" id="addBlockSize" class="form-select form-select-sm"
-                        onchange="toggleLabAssistFields()">
-                        <option value="1">1 hr (Theory)</option>
-                        <option value="2">2 hrs (Lab)</option>
-                        <option value="3">3 hrs (Lab)</option>
-                    </select>
-                </div>
-
-                <div class="col-md-1 text-center">
-                    <label class="form-label small fw-semibold d-block">Lab</label>
-                    <input type="checkbox" name="is_lab" id="addIsLab" class="form-check-input"
-                        onchange="toggleLabAssistFields()">
-                </div>
-
-                <div class="col-md-4">
-                    <label class="form-label small fw-semibold" id="addStaff1Label">Staff 1 (Primary)</label>
-                    <select name="lead_faculty_id" class="form-select form-select-sm" required>
-                        {% for f in faculty_list %}
-                        {% set used = faculty_load.get(f.initials, 0) %}
-                        <option value="{{ f.id }}">{{ f.initials }} — {{ f.name }} ({{ used }}/{{ f.max_hours }})
-                        </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label small fw-semibold" id="addTimes1Label">Staff 1 Hrs</label>
-                    <input type="number" name="times_per_cycle" id="addTimes1" class="form-control form-control-sm"
-                        value="3" min="1" max="10" required>
-                </div>
-
-                <!-- Theory Mode: Staff 2 Split -->
-                <div class="col-md-4 theory-only-field">
-                    <label class="form-label small fw-semibold">Staff 2 (Optional Split)</label>
-                    <select name="second_faculty_id" class="form-select form-select-sm">
-                        <option value="">— Single Staff —</option>
-                        {% for f in faculty_list %}
-                        {% set used = faculty_load.get(f.initials, 0) %}
-                        <option value="{{ f.id }}">{{ f.initials }} — {{ f.name }} ({{ used }}/{{ f.max_hours }})
-                        </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="col-md-2 theory-only-field">
-                    <label class="form-label small fw-semibold">Staff 2 Hrs</label>
-                    <input type="number" name="second_times_per_cycle" class="form-control form-control-sm" value="0"
-                        min="0" max="10">
-                </div>
-
-                <!-- Lab Mode: Per-Hour Assistant Dropdowns -->
-                <div class="col-md-6 lab-only-field d-none">
-                    <label class="form-label small fw-semibold">Lab Assisting Staff (Per Continuous Hour)</label>
-                    <div class="row g-1" id="addLabAssistContainer">
-                        {% for slot_num in [1, 2, 3] %}
-                        <div class="col-md-6 add-assist-slot-wrap" data-slot="{{ slot_num }}">
-                            <div class="input-group input-group-sm">
-                                <span class="input-group-text py-0 px-2 bg-info-subtle text-info-emphasis"
-                                    style="font-size: 0.72rem;">
-                                    Hr {{ slot_num }}
-                                </span>
-                                <select name="add_assist_slot[]" class="form-select form-select-sm">
-                                    <option value="">— None —</option>
-                                    {% for f in faculty_list %}
-                                    {% set used = faculty_load.get(f.initials, 0) %}
-                                    <option value="{{ f.initials }}">{{ f.initials }} — {{ f.name }} ({{ used }}/{{
-                                        f.max_hours }})</option>
-                                    {% endfor %}
-                                </select>
+                                {% endfor %}
                             </div>
                         </div>
-                        {% endfor %}
-                    </div>
-                </div>
 
-                <div class="col-md-4">
-                    <label class="form-label small fw-semibold">Combined Group</label>
-                    <input type="text" name="combined_group" class="form-control form-control-sm"
-                        placeholder="Optional (e.g. DSE-3-IIIUG)">
-                </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="addCombinedGroup">Combined Group</label>
+                            <input type="text" name="combined_group" id="addCombinedGroup"
+                                class="form-control form-control-sm" placeholder="Optional combined group code">
+                        </div>
 
-                <div class="col-md-3 ms-auto">
-                    <button type="submit" class="btn btn-navy btn-sm w-100">
-                        <i class="bi bi-plus-lg me-1"></i>Add Subject
-                    </button>
+                        <div class="col-md-3 ms-auto">
+                            <button type="submit" class="btn btn-navy btn-sm w-100 py-2">
+                                <i class="bi bi-plus-lg me-1"></i>Add Subject
+                            </button>
+                        </div>
+                    </form>
                 </div>
-            </form>
+            </div>
         </div>
         {% else %}
-        <div class="card-soft p-5 text-center text-muted">Add a class on the left to begin configuring locked fixed
-            slots.</div>
+        <div class="card-soft p-4">
+            <div class="empty-state">
+                <i class="bi bi-grid-3x3-gap fs-3 d-block mb-2 opacity-50"></i>
+                <div class="fw-semibold mb-1">No Class Selected</div>
+                <div class="small">Add or choose a class section from the sidebar to configure locked periods and
+                    subject allotments.</div>
+            </div>
+        </div>
         {% endif %}
     </div>
 </div>
@@ -797,7 +988,9 @@ c.year_of_study, 'section': c.section or ''}) %}
 detected_import.cohorts} %}
 <script id="fullImportData" type="application/json">{{ full_payload | tojson }}</script>
 {% endif %}
+{% endblock %}
 
+{% block scripts %}
 <script>
     function toggleLabAssistFields() {
         const isLabChk = document.getElementById("addIsLab");
@@ -859,7 +1052,7 @@ detected_import.cohorts} %}
 
         if (sel.value === "full_timetable") {
             btn.innerHTML = '<i class="bi bi-file-earmark-arrow-up me-1"></i>Load Full Timetable';
-            hint.textContent = "Imports all 30 hours per class (Theory, Labs, GE/OE & External) so you can edit cells here and manually adjust/swap them in AI Timetable.";
+            hint.textContent = "Imports all 30 hours per class (Theory, Labs, GE/OE & External) so you can edit cells here and adjust them in AI Timetable.";
         } else {
             btn.innerHTML = '<i class="bi bi-search me-1"></i>Detect Fixed Slots';
             hint.textContent = "Extracts only fixed Labs, External common hours, and GE/OE periods to lock before running the AI solver.";
@@ -894,10 +1087,9 @@ detected_import.cohorts} %}
     }
 
     function _cellBgClass(stype) {
-        if (stype === "lab") return "bg-info-subtle";
+        if (stype === "lab") return "tt-cell-lab";
         if (stype === "elective") return "bg-warning-subtle";
         if (stype === "external") return "tt-cell-fixed";
-        if (stype === "theory") return "bg-white";
         return "";
     }
 
@@ -976,10 +1168,10 @@ detected_import.cohorts} %}
             const isActive = (coh === activeFullCohort);
             return `
                 <button type="button"
-                    class="list-group-item list-group-item-action border-0 rounded-2 px-2 py-2 mb-1 text-start ${isActive ? 'bg-primary-subtle' : ''}"
+                    class="class-nav-item w-100 px-2 py-2 mb-1 text-start bg-transparent ${isActive ? 'is-active' : ''}"
                     onclick="selectFullCohort('${_esc(coh)}')">
                     <div class="d-flex justify-content-between align-items-center">
-                        <span class="fw-bold small ${isActive ? 'text-primary' : 'text-dark'}">${_esc(entry.meta.display_name)}</span>
+                        <span class="fw-bold small ${isActive ? 'text-primary' : 'text-body'}">${_esc(entry.meta.display_name)}</span>
                         <span class="badge ${st.total === 30 ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning-emphasis'}" style="font-size: 0.68rem;">
                             ${st.total}/30
                         </span>
@@ -1018,24 +1210,24 @@ detected_import.cohorts} %}
 
         let rowsHtml = "";
         for (let d = 0; d < 6; d++) {
-            rowsHtml += `<tr><th class="table-light fw-bold">${FULL_DAY_LABELS[d]}</th>`;
+            rowsHtml += `<tr><th class="day-badge-cell">${FULL_DAY_LABELS[d]}</th>`;
             for (let h = 1; h <= 5; h++) {
                 const cell = entry.grid[d][h];
                 const bg = _cellBgClass(cell.slot_type);
                 rowsHtml += `
-                    <td class="p-1 ${bg}" id="fullCell_${d}_${h}">
+                    <td class="${bg}" id="fullCell_${d}_${h}">
                         <input type="text"
                             value="${_esc(cell.subject_label)}"
                             list="fixedHints"
                             placeholder="Open"
                             oninput="onFullCellChange(${d}, ${h}, 'subject_label', this.value)"
-                            class="form-control form-control-sm text-center border-0 bg-transparent fw-semibold mb-1">
+                            class="form-control form-control-sm prelock-cell-input mb-1">
                         <select onchange="onFullCellChange(${d}, ${h}, 'lead_initials', this.value)"
-                            class="form-select form-select-sm py-0 text-muted mb-1" style="font-size: 0.72rem;">
+                            class="form-select form-select-sm prelock-cell-select text-muted mb-1">
                             ${_buildFacultyOptions(cell.lead_initials, "External / None", "")}
                         </select>
                         <select onchange="onFullCellChange(${d}, ${h}, 'assist_initials', this.value)"
-                            class="form-select form-select-sm py-0 text-info-emphasis" style="font-size: 0.68rem;">
+                            class="form-select form-select-sm prelock-cell-select text-info-emphasis">
                             ${_buildFacultyOptions(cell.assist_initials, "+ Lab Assist", "+ ")}
                         </select>
                     </td>
@@ -1069,7 +1261,7 @@ detected_import.cohorts} %}
         cell.slot_type = _inferFullSlotType(cell.subject_label, cell.lead_initials);
 
         const td = document.getElementById(`fullCell_${d}_${h}`);
-        if (td) td.className = `p-1 ${_cellBgClass(cell.slot_type)}`;
+        if (td) td.className = `${_cellBgClass(cell.slot_type)}`;
 
         updateActiveCohortHeaderStats(activeFullCohort);
         renderFullSidebar();

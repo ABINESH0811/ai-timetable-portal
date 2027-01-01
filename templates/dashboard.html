@@ -1,92 +1,196 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
 
+{% block head_extra %}
+<style>
+  .filter-pill-group .btn {
+    font-size: 0.78rem;
+    padding: 0.34rem 0.68rem;
+    white-space: nowrap;
+  }
+
+  .decision-controls {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .workflow-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .workflow-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .workflow-step:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .workflow-step-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background-color: var(--navy-soft);
+    color: var(--navy);
+    font-size: 0.78rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+  }
+
+  .load-meter {
+    height: 5px;
+    border-radius: 999px;
+    background-color: var(--border);
+    overflow: hidden;
+    margin-top: 0.3rem;
+    min-width: 72px;
+  }
+
+  .load-meter-fill {
+    height: 100%;
+    border-radius: 999px;
+  }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<!-- Page Header -->
+<div class="page-header">
   <div>
-    <h3 class="fw-bold mb-1" style="color: var(--navy);">{{ dept_settings.department_name }}</h3>
-    <div class="text-muted small">{{ dept_settings.college_name }} &middot; {{ dept_settings.shift_label }}</div>
+    <h1 class="page-title">{{ dept_settings.department_name }}</h1>
+    <p class="page-subtitle mb-0">
+      {{ dept_settings.college_name }} &middot; {{ dept_settings.shift_label }}
+    </p>
   </div>
-  <div class="d-flex gap-2">
-    <a href="{{ url_for('classes_setup') }}" class="btn btn-soft">
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <a href="{{ url_for('classes_setup') }}" class="btn btn-soft btn-sm px-3 py-2">
       <i class="bi bi-lock me-1"></i>Pre-Lock Fixed Slots
     </a>
-    <a href="{{ url_for('timetable') }}" class="btn btn-navy">
+    <a href="{{ url_for('timetable') }}" class="btn btn-navy btn-sm px-3 py-2">
       <i class="bi bi-cpu me-1"></i>Open AI Timetable
     </a>
   </div>
 </div>
 
-<!-- KPI Row -->
+<!-- KPI Summary Strip -->
 <div class="row g-3 mb-4">
-  <div class="col-6 col-md-3">
+  <div class="col-6 col-lg-3">
     <div class="kpi-card">
-      <div class="kpi-label">Active Classes</div>
-      <div class="kpi-value mt-1">{{ stats.classes }}</div>
-      <div class="small text-muted mt-1">{{ stats.fixed_slots }} pre-locked external slots</div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="kpi-card">
-      <div class="kpi-label">Active Faculty</div>
-      <div class="kpi-value mt-1">{{ stats.faculty }}</div>
-      <div class="small text-muted mt-1">
-        {% if hod %}HoD ({{ hod.initials }}): {{ hod_load }} / {{ hod.max_hours }} hrs{% else %}Configured roster{%
-        endif %}
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <div class="kpi-label">Active Classes</div>
+          <div class="kpi-value mt-2">{{ stats.classes }}</div>
+          <div class="small text-muted mt-1">{{ stats.fixed_slots }} pre-locked external slots</div>
+        </div>
+        <span class="kpi-icon"><i class="bi bi-grid-3x3-gap"></i></span>
       </div>
     </div>
   </div>
-  <div class="col-6 col-md-3">
+
+  <div class="col-6 col-lg-3">
     <div class="kpi-card">
-      <div class="kpi-label">Commerce Demand</div>
-      <div class="kpi-value mt-1">{{ forecast.commerce.demand_hours }} <span
-          class="fs-6 fw-normal text-muted">hrs</span></div>
-      <div
-        class="small {% if forecast.commerce.additional_faculty_needed > 0 %}text-danger{% else %}text-success{% endif %} mt-1">
-        {% if forecast.commerce.additional_faculty_needed > 0 %}
-        +{{ forecast.commerce.additional_faculty_needed }} Commerce hire(s) projected
-        {% else %}
-        Within current capacity
-        {% endif %}
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <div class="kpi-label">Active Faculty</div>
+          <div class="kpi-value mt-2">{{ stats.faculty }}</div>
+          <div class="small text-muted mt-1">
+            {% if hod %}
+            HoD ({{ hod.initials }}): {{ hod_load }} / {{ hod.max_hours }} hrs
+            {% else %}
+            Configured department roster
+            {% endif %}
+          </div>
+        </div>
+        <span class="kpi-icon"><i class="bi bi-people"></i></span>
       </div>
     </div>
   </div>
-  <div class="col-6 col-md-3">
+
+  <div class="col-6 col-lg-3">
     <div class="kpi-card">
-      <div class="kpi-label">Computer Demand</div>
-      <div class="kpi-value mt-1">{{ forecast.computer.demand_hours }} <span
-          class="fs-6 fw-normal text-muted">hrs</span></div>
-      <div
-        class="small {% if forecast.computer.additional_faculty_needed > 0 %}text-danger{% else %}text-success{% endif %} mt-1">
-        {% if forecast.computer.additional_faculty_needed > 0 %}
-        +{{ forecast.computer.additional_faculty_needed }} Computer hire(s) projected
-        {% else %}
-        Within current capacity
-        {% endif %}
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <div class="kpi-label">Commerce Demand</div>
+          <div class="kpi-value mt-2">
+            {{ forecast.commerce.demand_hours }} <span class="fs-6 fw-normal text-muted">hrs</span>
+          </div>
+          <div
+            class="small mt-1 {% if forecast.commerce.additional_faculty_needed > 0 %}text-danger fw-medium{% else %}text-success{% endif %}">
+            {% if forecast.commerce.additional_faculty_needed > 0 %}
+            +{{ forecast.commerce.additional_faculty_needed }} Commerce hire(s) projected
+            {% else %}
+            Within current capacity
+            {% endif %}
+          </div>
+        </div>
+        <span class="kpi-icon"><i class="bi bi-briefcase"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <div class="kpi-label">Computer Demand</div>
+          <div class="kpi-value mt-2">
+            {{ forecast.computer.demand_hours }} <span class="fs-6 fw-normal text-muted">hrs</span>
+          </div>
+          <div
+            class="small mt-1 {% if forecast.computer.additional_faculty_needed > 0 %}text-danger fw-medium{% else %}text-success{% endif %}">
+            {% if forecast.computer.additional_faculty_needed > 0 %}
+            +{{ forecast.computer.additional_faculty_needed }} Computer hire(s) projected
+            {% else %}
+            Within current capacity
+            {% endif %}
+          </div>
+        </div>
+        <span class="kpi-icon"><i class="bi bi-pc-display"></i></span>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Faculty Registration Approvals (HOD Management Table) -->
-<div class="card-soft p-4 mb-4">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<!-- Faculty Portal Registration Approvals -->
+<div class="card-soft mb-4">
+  <div class="card-soft-header">
     <div>
-      <h5 class="fw-bold mb-0" style="color: var(--navy);">
-        <i class="bi bi-person-check-fill text-primary me-2"></i>Faculty Portal Approvals
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h2 class="section-title">
+          <i class="bi bi-person-check-fill text-primary"></i>
+          <span>Faculty Portal Approvals</span>
+        </h2>
         {% if pending_faculty_count %}
-        <span class="badge rounded-pill bg-warning text-dark ms-1">{{ pending_faculty_count }} Pending</span>
+        <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-2 py-1">
+          {{ pending_faculty_count }} Pending
+        </span>
         {% else %}
-        <span class="badge rounded-pill bg-success-subtle text-success ms-1">All Reviewed</span>
+        <span class="badge rounded-pill bg-success-subtle text-success px-2 py-1">All Reviewed</span>
         {% endif %}
-      </h5>
-      <div class="small text-muted">
-        Review self-registered faculty details and approve or reject portal access.
+      </div>
+      <div class="small text-muted mt-1">
+        Verify self-registered faculty profiles and approve or reject portal access.
       </div>
     </div>
 
-    <!-- Status Filter Pills -->
-    <div class="btn-group btn-group-sm" role="group" aria-label="Filter faculty registrations">
+    <div class="btn-group filter-pill-group" role="group" aria-label="Filter faculty registrations">
       <button type="button" class="btn btn-navy fac-filter-btn active" data-filter="pending"
         onclick="filterFacultyApprovals('pending', this)">
         Pending ({{ pending_faculty_count }})
@@ -106,102 +210,105 @@
     </div>
   </div>
 
-  <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0" id="facultyApprovalTable">
-      <thead class="table-light">
-        <tr>
-          <th>Faculty ID</th>
-          <th>Initial</th>
-          <th>Full Name</th>
-          <th>Designation</th>
-          <th>Institutional Email</th>
-          <th class="text-center">Max Hrs</th>
-          <th class="text-center">Status</th>
-          <th class="text-end" style="min-width: 190px;">Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for f in faculty_requests %}
-        <tr class="fac-approval-row" data-status="{{ f.approval_status }}">
-          <td class="fw-semibold text-nowrap">{{ f.faculty_id or '—' }}</td>
-          <td>
-            <span class="badge bg-primary-subtle text-primary fw-bold px-2 py-1">{{ f.initials }}</span>
-          </td>
-          <td class="fw-semibold">{{ f.name }}</td>
-          <td class="small text-muted">{{ f.designation }}</td>
-          <td class="small">{{ f.email or '—' }}</td>
-          <td class="text-center fw-semibold">{{ f.max_hours }}</td>
-          <td class="text-center">
-            {% if f.approval_status == 'pending' %}
-            <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3 py-1">
-              <i class="bi bi-hourglass-split me-1"></i>Pending
-            </span>
-            {% elif f.approval_status == 'approved' %}
-            <span class="badge rounded-pill bg-success-subtle text-success px-3 py-1">
-              <i class="bi bi-check-circle-fill me-1"></i>Approved
-            </span>
-            {% else %}
-            <span class="badge rounded-pill bg-danger-subtle text-danger px-3 py-1">
-              <i class="bi bi-x-circle-fill me-1"></i>Rejected
-            </span>
-            {% endif %}
-          </td>
-          <td class="text-end text-nowrap">
-            {% if f.approval_status != 'approved' %}
-            <form method="POST" action="{{ url_for('hod_approve_faculty', fid=f.id) }}" class="d-inline">
-              <button type="submit" class="btn btn-success btn-sm px-2 py-1">
-                <i class="bi bi-check-lg me-1"></i>Approve
-              </button>
-            </form>
-            {% endif %}
+  <div class="card-soft-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0" id="facultyApprovalTable">
+        <thead>
+          <tr>
+            <th class="ps-3">Faculty ID</th>
+            <th>Initial</th>
+            <th>Full Name</th>
+            <th>Designation</th>
+            <th>Institutional Email</th>
+            <th class="text-center">Max Hrs</th>
+            <th class="text-center">Status</th>
+            <th class="text-end pe-3" style="min-width: 190px;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in faculty_requests %}
+          <tr class="fac-approval-row" data-status="{{ f.approval_status }}">
+            <td class="ps-3 fw-semibold text-nowrap">{{ f.faculty_id or '—' }}</td>
+            <td>
+              <span class="badge bg-primary-subtle text-primary fw-bold px-2 py-1">{{ f.initials }}</span>
+            </td>
+            <td class="fw-semibold">{{ f.name }}</td>
+            <td class="small text-muted">{{ f.designation }}</td>
+            <td class="small">{{ f.email or '—' }}</td>
+            <td class="text-center fw-semibold">{{ f.max_hours }}</td>
+            <td class="text-center">
+              {% if f.approval_status == 'pending' %}
+              <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3 py-1">
+                <i class="bi bi-hourglass-split me-1"></i>Pending
+              </span>
+              {% elif f.approval_status == 'approved' %}
+              <span class="badge rounded-pill bg-success-subtle text-success px-3 py-1">
+                <i class="bi bi-check-circle-fill me-1"></i>Approved
+              </span>
+              {% else %}
+              <span class="badge rounded-pill bg-danger-subtle text-danger px-3 py-1">
+                <i class="bi bi-x-circle-fill me-1"></i>Rejected
+              </span>
+              {% endif %}
+            </td>
+            <td class="text-end pe-3 text-nowrap">
+              {% if f.approval_status != 'approved' %}
+              <form method="POST" action="{{ url_for('hod_approve_faculty', fid=f.id) }}" class="d-inline">
+                <button type="submit" class="btn btn-success btn-sm px-2 py-1">
+                  <i class="bi bi-check-lg me-1"></i>Approve
+                </button>
+              </form>
+              {% endif %}
 
-            {% if f.approval_status != 'rejected' %}
-            <form method="POST" action="{{ url_for('hod_reject_faculty', fid=f.id) }}" class="d-inline ms-1"
-              onsubmit="return confirm('Reject portal access for {{ f.name }} ({{ f.initials }})?');">
-              <button type="submit" class="btn btn-outline-danger btn-sm px-2 py-1">
-                <i class="bi bi-x-lg me-1"></i>Reject
-              </button>
-            </form>
-            {% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-        <tr id="facApprovalEmptyRow" class="d-none">
-          <td colspan="8" class="text-center text-muted py-4">
-            <i class="bi bi-inbox fs-4 d-block mb-1 opacity-50"></i>
-            <span id="facApprovalEmptyText">No pending faculty registrations to review.</span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+              {% if f.approval_status != 'rejected' %}
+              <form method="POST" action="{{ url_for('hod_reject_faculty', fid=f.id) }}" class="d-inline ms-1"
+                onsubmit="return confirm('Reject portal access for {{ f.name }} ({{ f.initials }})?');">
+                <button type="submit" class="btn btn-outline-danger btn-sm px-2 py-1">
+                  <i class="bi bi-x-lg me-1"></i>Reject
+                </button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+          <tr id="facApprovalEmptyRow" class="d-none">
+            <td colspan="8" class="text-center text-muted py-4">
+              <i class="bi bi-inbox fs-4 d-block mb-1 opacity-50"></i>
+              <span id="facApprovalEmptyText">No pending faculty registrations to review.</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>
 
-<!-- Faculty Exchange, Substitution & Permission/Leave Requests (HOD Approval Table) -->
-<div class="card-soft p-4 mb-4">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<!-- Faculty Exchange, Substitution & Permission/Leave Requests -->
+<div class="card-soft mb-4">
+  <div class="card-soft-header">
     <div>
-      <div class="d-flex align-items-center flex-wrap gap-2">
-        <h5 class="fw-bold mb-0" style="color: var(--navy);">
-          <i class="bi bi-clipboard2-check-fill text-primary me-2"></i>Faculty Exchange, Substitution &amp; Leave
-          Requests
-          {% if pending_action_count %}
-          <span class="badge rounded-pill bg-warning text-dark ms-1">{{ pending_action_count }} Pending</span>
-          {% else %}
-          <span class="badge rounded-pill bg-success-subtle text-success ms-1">All Reviewed</span>
-          {% endif %}
-        </h5>
-        <a href="{{ url_for('substitutions') }}" class="btn btn-outline-primary btn-sm rounded-pill py-0 px-2">
-          <i class="bi bi-arrow-left-right me-1"></i>View Synced Ledger
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h2 class="section-title">
+          <i class="bi bi-clipboard2-check-fill text-primary"></i>
+          <span>Faculty Exchange, Substitution &amp; Leave Requests</span>
+        </h2>
+        {% if pending_action_count %}
+        <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-2 py-1">
+          {{ pending_action_count }} Pending
+        </span>
+        {% else %}
+        <span class="badge rounded-pill bg-success-subtle text-success px-2 py-1">All Reviewed</span>
+        {% endif %}
+        <a href="{{ url_for('substitutions') }}" class="btn btn-soft btn-sm py-0 px-2">
+          <i class="bi bi-arrow-left-right me-1"></i>Synced Ledger
         </a>
       </div>
-      <div class="small text-muted">
-        Approve or reject mutual hour exchanges, substitutions, single-hour permissions, and leave requests.
+      <div class="small text-muted mt-1">
+        Review and act on mutual hour exchanges, substitution requests, single-hour permissions, and leave applications.
       </div>
     </div>
 
-    <!-- Filter Pills -->
-    <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Filter faculty requests">
+    <div class="btn-group filter-pill-group flex-wrap" role="group" aria-label="Filter faculty requests">
       <button type="button" class="btn btn-navy req-filter-btn active" data-filter="pending"
         onclick="filterHodRequests('pending', this)">
         Pending ({{ pending_action_count }})
@@ -233,240 +340,294 @@
     </div>
   </div>
 
-  <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0" id="hodRequestsTable">
-      <thead class="table-light">
-        <tr>
-          <th>Faculty</th>
-          <th>Request Type</th>
-          <th>Date &amp; Slot</th>
-          <th>Swap / Substitute / Class</th>
-          <th>Reason</th>
-          <th class="text-center">Status</th>
-          <th class="text-end" style="min-width: 280px;">HOD Decision</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for r in faculty_action_requests %}
-        <tr class="hod-req-row" data-status="{{ r.status }}" data-type="{{ r.request_type }}">
-          <td>
-            <div class="fw-semibold">{{ r.requester.name }}</div>
-            <span class="badge bg-primary-subtle text-primary">{{ r.requester.initials }}</span>
-            {% if r.requester.faculty_id %}
-            <span class="small text-muted ms-1">{{ r.requester.faculty_id }}</span>
-            {% endif %}
-          </td>
-          <td class="text-nowrap">
-            {% if r.request_type == 'mutual_exchange' %}
-            <span class="badge bg-info-subtle text-info-emphasis rounded-pill px-2 py-1">
-              <i class="bi bi-arrow-left-right me-1"></i>Mutual Exchange
-            </span>
-            {% elif r.request_type == 'substitution' %}
-            <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-1">
-              <i class="bi bi-person-plus-fill me-1"></i>Substitution
-            </span>
-            {% else %}
-            <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill px-2 py-1">
-              <i class="bi bi-clock-history me-1"></i>{{ r.leave_scope or 'Permission / Leave' }}
-            </span>
-            {% endif %}
-          </td>
-          <td class="small text-nowrap">
-            <div class="fw-semibold">{{ r.request_date }}</div>
-            <div class="text-muted">Day {{ r.day_order or '—' }} &middot; {{ r.hour_slot or '—' }}</div>
-          </td>
-          <td class="small">
-            {% if r.request_type == 'mutual_exchange' %}
-            <div>With <strong>{{ r.target_faculty.name if r.target_faculty else '—' }}</strong>
-              {% if r.target_faculty %}({{ r.target_faculty.initials }}){% endif %}
-            </div>
-            <div class="text-muted">Swap &harr; Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}</div>
-            {% if r.class_section %}<div class="text-muted">{{ r.class_section }}</div>{% endif %}
-            {% elif r.request_type == 'substitution' %}
-            <div>Sub: <strong>{{ r.target_faculty.name if r.target_faculty else 'Any Available (Assign Below)'
-                }}</strong></div>
-            <div class="text-muted">{{ r.class_section or '—' }}{{ (' · ' + r.subject_name) if r.subject_name else '' }}
-            </div>
-            {% else %}
-            <div class="text-muted">{{ r.leave_scope or 'Permission / Leave' }}</div>
-            {% endif %}
-          </td>
-          <td class="small">{{ r.reason }}</td>
-          <td class="text-center">
-            {% if r.status == 'pending' %}
-            <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3 py-1">Pending</span>
-            {% elif r.status == 'approved' %}
-            <span class="badge rounded-pill bg-success-subtle text-success px-3 py-1">Approved</span>
-            {% else %}
-            <span class="badge rounded-pill bg-danger-subtle text-danger px-3 py-1">Rejected</span>
-            {% endif %}
-            {% if r.hod_remarks %}
-            <div class="text-muted mt-1" style="font-size: 0.72rem;">{{ r.hod_remarks }}</div>
-            {% endif %}
-          </td>
-          <td class="text-end">
-            <div class="d-inline-flex align-items-center justify-content-end gap-1 flex-wrap">
-              {% if r.status != 'approved' %}
-              <form method="POST" action="{{ url_for('hod_approve_request', req_id=r.id) }}"
-                class="d-inline-flex align-items-center gap-1 flex-wrap justify-content-end">
-                {% if r.request_type == 'substitution' and not r.target_faculty_id and all_active_faculty is defined and
-                all_active_faculty %}
-                <select name="assigned_target_faculty_id" class="form-select form-select-sm" style="width: 145px;"
-                  required>
-                  <option value="">Assign Sub...</option>
-                  {% for f in all_active_faculty %}
-                  {% if f.id != r.faculty_id %}
-                  <option value="{{ f.id }}">{{ f.initials }} - {{ f.name }}</option>
-                  {% endif %}
-                  {% endfor %}
-                </select>
+  <div class="card-soft-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0" id="hodRequestsTable">
+        <thead>
+          <tr>
+            <th class="ps-3">Faculty</th>
+            <th>Request Type</th>
+            <th>Date &amp; Slot</th>
+            <th>Swap / Substitute / Class</th>
+            <th>Reason</th>
+            <th class="text-center">Status</th>
+            <th class="text-end pe-3" style="min-width: 290px;">HOD Decision</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in faculty_action_requests %}
+          <tr class="hod-req-row" data-status="{{ r.status }}" data-type="{{ r.request_type }}">
+            <td class="ps-3">
+              <div class="fw-semibold">{{ r.requester.name }}</div>
+              <div class="d-flex align-items-center gap-1 mt-1">
+                <span class="badge bg-primary-subtle text-primary">{{ r.requester.initials }}</span>
+                {% if r.requester.faculty_id %}
+                <span class="small text-muted">{{ r.requester.faculty_id }}</span>
                 {% endif %}
-                <input type="text" name="hod_remarks" class="form-control form-control-sm" style="width: 110px;"
-                  placeholder="Remark (opt.)">
-                <button type="submit" class="btn btn-success btn-sm px-2 py-1 text-nowrap">
-                  <i class="bi bi-check-lg"></i> Approve
-                </button>
-              </form>
+              </div>
+            </td>
+            <td class="text-nowrap">
+              {% if r.request_type == 'mutual_exchange' %}
+              <span class="badge bg-info-subtle text-info-emphasis rounded-pill px-2 py-1">
+                <i class="bi bi-arrow-left-right me-1"></i>Mutual Exchange
+              </span>
+              {% elif r.request_type == 'substitution' %}
+              <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-1">
+                <i class="bi bi-person-plus-fill me-1"></i>Substitution
+              </span>
+              {% else %}
+              <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill px-2 py-1">
+                <i class="bi bi-clock-history me-1"></i>{{ r.leave_scope or 'Permission / Leave' }}
+              </span>
               {% endif %}
+            </td>
+            <td class="small text-nowrap">
+              <div class="fw-semibold">{{ r.request_date }}</div>
+              <div class="text-muted">Day {{ r.day_order or '—' }} &middot; {{ r.hour_slot or '—' }}</div>
+            </td>
+            <td class="small">
+              {% if r.request_type == 'mutual_exchange' %}
+              <div>
+                With <strong>{{ r.target_faculty.name if r.target_faculty else '—' }}</strong>
+                {% if r.target_faculty %}<span class="text-muted">({{ r.target_faculty.initials }})</span>{% endif %}
+              </div>
+              <div class="text-muted">Swap &harr; Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}</div>
+              {% if r.class_section %}<div class="text-muted">{{ r.class_section }}</div>{% endif %}
+              {% elif r.request_type == 'substitution' %}
+              <div>
+                Sub: <strong>{{ r.target_faculty.name if r.target_faculty else 'Pending HOD Assignment' }}</strong>
+              </div>
+              <div class="text-muted">
+                {{ r.class_section or '—' }}{{ (' · ' + r.subject_name) if r.subject_name else '' }}
+              </div>
+              {% else %}
+              <div class="text-muted">{{ r.leave_scope or 'Permission / Leave' }}</div>
+              {% endif %}
+            </td>
+            <td class="small">{{ r.reason }}</td>
+            <td class="text-center">
+              {% if r.status == 'pending' %}
+              <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3 py-1">Pending</span>
+              {% elif r.status == 'approved' %}
+              <span class="badge rounded-pill bg-success-subtle text-success px-3 py-1">Approved</span>
+              {% else %}
+              <span class="badge rounded-pill bg-danger-subtle text-danger px-3 py-1">Rejected</span>
+              {% endif %}
+              {% if r.hod_remarks %}
+              <div class="text-muted mt-1" style="font-size: 0.72rem;">{{ r.hod_remarks }}</div>
+              {% endif %}
+            </td>
+            <td class="text-end pe-3">
+              <div class="decision-controls">
+                {% if r.status != 'approved' %}
+                <form method="POST" action="{{ url_for('hod_approve_request', req_id=r.id) }}"
+                  class="decision-controls">
+                  {% if r.request_type == 'substitution' and not r.target_faculty_id and all_active_faculty is defined
+                  and all_active_faculty %}
+                  <select name="assigned_target_faculty_id" class="form-select form-select-sm" style="width: 150px;"
+                    required>
+                    <option value="">Assign substitute</option>
+                    {% for f in all_active_faculty %}
+                    {% if f.id != r.faculty_id %}
+                    <option value="{{ f.id }}">{{ f.initials }} — {{ f.name }}</option>
+                    {% endif %}
+                    {% endfor %}
+                  </select>
+                  {% endif %}
+                  <input type="text" name="hod_remarks" class="form-control form-control-sm" style="width: 120px;"
+                    placeholder="Optional remark">
+                  <button type="submit" class="btn btn-success btn-sm px-2 py-1 text-nowrap">
+                    <i class="bi bi-check-lg me-1"></i>Approve
+                  </button>
+                </form>
+                {% endif %}
 
-              {% if r.status != 'rejected' %}
-              <form method="POST" action="{{ url_for('hod_reject_request', req_id=r.id) }}" class="d-inline"
-                onsubmit="return confirm('Reject this request from {{ r.requester.name }}?');">
-                <button type="submit" class="btn btn-outline-danger btn-sm px-2 py-1 text-nowrap">
-                  <i class="bi bi-x-lg"></i> Reject
-                </button>
-              </form>
-              {% endif %}
-            </div>
-          </td>
-        </tr>
-        {% endfor %}
-        <tr id="hodReqEmptyRow" class="d-none">
-          <td colspan="7" class="text-center text-muted py-4">
-            <i class="bi bi-inbox fs-4 d-block mb-1 opacity-50"></i>
-            <span id="hodReqEmptyText">No pending faculty requests to review.</span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+                {% if r.status != 'rejected' %}
+                <form method="POST" action="{{ url_for('hod_reject_request', req_id=r.id) }}" class="d-inline"
+                  onsubmit="return confirm('Reject this request from {{ r.requester.name }}?');">
+                  <button type="submit" class="btn btn-outline-danger btn-sm px-2 py-1 text-nowrap">
+                    <i class="bi bi-x-lg me-1"></i>Reject
+                  </button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+          <tr id="hodReqEmptyRow" class="d-none">
+            <td colspan="7" class="text-center text-muted py-4">
+              <i class="bi bi-inbox fs-4 d-block mb-1 opacity-50"></i>
+              <span id="hodReqEmptyText">No pending faculty requests to review.</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>
 
+<!-- Workload Distribution & Coordinator Workflow -->
 <div class="row g-4">
   <!-- Latest Timetable Workload Snapshot -->
   <div class="col-lg-8">
-    <div class="card-soft p-4 h-100">
-      <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="card-soft h-100">
+      <div class="card-soft-header">
         <div>
-          <h5 class="fw-bold mb-0">Current Faculty Workload Distribution</h5>
-          <div class="small text-muted">
+          <h2 class="section-title">
+            <i class="bi bi-bar-chart-line text-primary"></i>
+            <span>Faculty Workload Distribution</span>
+          </h2>
+          <div class="small text-muted mt-1">
             {% if latest_run %}
-            Based on <strong>{{ latest_run.name }}</strong> ({{ latest_run.solver_status }})
+            Active reference: <strong>{{ latest_run.name }}</strong>
+            <span class="badge bg-primary-subtle text-primary ms-1">{{ latest_run.solver_status }}</span>
             {% else %}
-            No timetable generated yet. Click "Open AI Timetable" to run the solver.
+            No timetable generated yet. Open AI Timetable to run the solver.
             {% endif %}
           </div>
         </div>
         {% if latest_run %}
-        <div class="d-flex gap-2">
-          <a href="{{ url_for('export_pdf', run_id=latest_run.id) }}"
-            class="btn btn-sm btn-outline-primary rounded-pill">
-            <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+        <div class="d-flex align-items-center gap-2">
+          <a href="{{ url_for('export_pdf', run_id=latest_run.id) }}" class="btn btn-sm btn-outline-primary px-3">
+            <i class="bi bi-file-earmark-pdf me-1"></i>Export PDF
           </a>
-          <a href="{{ url_for('export_excel', run_id=latest_run.id) }}"
-            class="btn btn-sm btn-outline-success rounded-pill">
-            <i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel
+          <a href="{{ url_for('export_excel', run_id=latest_run.id) }}" class="btn btn-sm btn-outline-success px-3">
+            <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export Excel
           </a>
         </div>
         {% endif %}
       </div>
 
-      {% if audit %}
-      <div class="table-responsive">
-        <table class="table table-sm align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>Faculty</th>
-              <th>Role / Stream</th>
-              <th class="text-center">Commerce</th>
-              <th class="text-center">Computer</th>
-              <th class="text-center">Hybrid</th>
-              <th class="text-center">BCA</th>
-              <th class="text-center">Total / Cap</th>
-              <th class="text-center">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for r in audit.faculty_rows %}
-            <tr>
-              <td><strong>{{ r.initials }}</strong> <span class="text-muted small">{{ r.name }}</span></td>
-              <td>
-                <span class="small">{{ r.designation }}</span>
-                <span class="badge rounded-pill badge-stream-{{ r.stream|lower }} ms-1">{{ r.stream }}</span>
-              </td>
-              <td class="text-center">{{ r.commerce_hours }}</td>
-              <td class="text-center">{{ r.computer_hours }}</td>
-              <td class="text-center">{{ r.hybrid_hours }}</td>
-              <td class="text-center">{{ r.bca_hours }}</td>
-              <td class="text-center fw-bold">{{ r.total_hours }} / {{ r.max_hours }}</td>
-              <td class="text-center">
-                {% if r.status == 'Overloaded' %}
-                <span class="badge bg-danger-subtle text-danger rounded-pill">Overloaded</span>
-                {% elif r.status == 'Underutilized' %}
-                <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill">Light</span>
-                {% else %}
-                <span class="badge bg-success-subtle text-success rounded-pill">Balanced</span>
-                {% endif %}
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+      <div class="card-soft-body {% if audit %}p-0{% endif %}">
+        {% if audit %}
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th class="ps-3">Faculty</th>
+                <th>Role &amp; Stream</th>
+                <th class="text-center">Commerce</th>
+                <th class="text-center">Computer</th>
+                <th class="text-center">Hybrid</th>
+                <th class="text-center">BCA</th>
+                <th class="text-center">Load / Cap</th>
+                <th class="text-center pe-3">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in audit.faculty_rows %}
+              {% set pct = ((r.total_hours / r.max_hours) * 100)|round|int if r.max_hours else 0 %}
+              <tr>
+                <td class="ps-3">
+                  <span class="fw-bold">{{ r.initials }}</span>
+                  <span class="text-muted small ms-1">{{ r.name }}</span>
+                </td>
+                <td>
+                  <span class="small">{{ r.designation }}</span>
+                  <span class="badge rounded-pill badge-stream-{{ r.stream|lower }} ms-1">{{ r.stream }}</span>
+                </td>
+                <td class="text-center small">{{ r.commerce_hours }}</td>
+                <td class="text-center small">{{ r.computer_hours }}</td>
+                <td class="text-center small">{{ r.hybrid_hours }}</td>
+                <td class="text-center small">{{ r.bca_hours }}</td>
+                <td class="text-center">
+                  <div class="fw-bold small">{{ r.total_hours }} / {{ r.max_hours }}</div>
+                  <div class="load-meter mx-auto">
+                    <div class="load-meter mx-auto">
+                      <div
+                        class="load-meter-fill {% if r.status == 'Overloaded' %}bg-danger{% elif r.status == 'Underutilized' %}bg-warning{% else %}bg-success{% endif %}"
+                        data-pct="{{ [pct, 100]|min }}"></div>
+                    </div>
+                </td>
+                <td class="text-center pe-3">
+                  {% if r.status == 'Overloaded' %}
+                  <span class="badge bg-danger-subtle text-danger rounded-pill px-2">Overloaded</span>
+                  {% elif r.status == 'Underutilized' %}
+                  <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill px-2">Light</span>
+                  {% else %}
+                  <span class="badge bg-success-subtle text-success rounded-pill px-2">Balanced</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+          <i class="bi bi-cpu fs-2 d-block mb-2 opacity-50"></i>
+          <div class="fw-semibold mb-1">No Workload Analytics Yet</div>
+          <div class="small">Generate your first AI timetable to inspect per-faculty workload balance and stream
+            coverage.</div>
+        </div>
+        {% endif %}
       </div>
-      {% else %}
-      <div class="text-center py-5 text-muted">
-        <i class="bi bi-cpu fs-1 d-block mb-2"></i>
-        Generate your first AI timetable to view live workload analytics.
-      </div>
-      {% endif %}
     </div>
   </div>
 
-  <!-- Quick Workflow Guide -->
+  <!-- Coordinator Workflow -->
   <div class="col-lg-4">
-    <div class="card-soft p-4 h-100">
-      <h5 class="fw-bold mb-3">Coordinator Workflow</h5>
-      <ol class="list-group list-group-numbered list-group-flush small">
-        <li class="list-group-item px-0 bg-transparent">
-          <strong>Upload LOCF Syllabus PDF</strong><br>
-          <span class="text-muted">Auto-extract courses, acronyms, and Commerce/Computer streams for 2025 or
-            2027.</span>
-        </li>
-        <li class="list-group-item px-0 bg-transparent">
-          <strong>Manage Faculty &amp; HoD Caps</strong><br>
-          <span class="text-muted">Set designation hour limits (e.g., HoD 14 hrs) and block external BCA duties.</span>
-        </li>
-        <li class="list-group-item px-0 bg-transparent">
-          <strong>Pre-Lock External Slots</strong><br>
-          <span class="text-muted">Lock Tamil, English, Allied Maths, EVS, HE, and Ethics manually before
-            solving.</span>
-        </li>
-        <li class="list-group-item px-0 bg-transparent">
-          <strong>Generate &amp; Fine-Tune</strong><br>
-          <span class="text-muted">Run OR-Tools CP-SAT, tap-to-swap any department cells, and export PDF/Excel.</span>
-        </li>
-        <li class="list-group-item px-0 bg-transparent">
-          <strong>Forecast 2027 Expansion</strong><br>
-          <span class="text-muted">Simulate adding new UG sections to predict Commerce vs. Computer hiring needs.</span>
-        </li>
-      </ol>
-      <a href="{{ url_for('predictor') }}" class="btn btn-soft w-100 mt-3">
-        <i class="bi bi-graph-up-arrow me-1"></i>Launch Section-Expansion Predictor
-      </a>
+    <div class="card-soft h-100 d-flex flex-column">
+      <div class="card-soft-header">
+        <h2 class="section-title">
+          <i class="bi bi-diagram-3 text-primary"></i>
+          <span>Coordinator Workflow</span>
+        </h2>
+      </div>
+
+      <div class="card-soft-body d-flex flex-column flex-grow-1 justify-content-between">
+        <ol class="workflow-list">
+          <li class="workflow-step">
+            <span class="workflow-step-num">1</span>
+            <div>
+              <div class="fw-semibold small">Upload LOCF Syllabus PDF</div>
+              <div class="small text-muted">Extract courses, acronyms, credit hours, and Commerce/Computer streams.
+              </div>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="workflow-step-num">2</span>
+            <div>
+              <div class="fw-semibold small">Manage Faculty &amp; Workload Caps</div>
+              <div class="small text-muted">Configure designation hour limits and pre-block external BCA duties.</div>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="workflow-step-num">3</span>
+            <div>
+              <div class="fw-semibold small">Pre-Lock Fixed Slots</div>
+              <div class="small text-muted">Lock Tamil, English, Allied Maths, EVS, HE, Ethics, GE/OE, and shared labs
+                before solving.</div>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="workflow-step-num">4</span>
+            <div>
+              <div class="fw-semibold small">Generate &amp; Fine-Tune</div>
+              <div class="small text-muted">Run the OR-Tools CP-SAT solver, swap department slots manually, and export
+                PDF or Excel.</div>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="workflow-step-num">5</span>
+            <div>
+              <div class="fw-semibold small">Forecast Section Expansion</div>
+              <div class="small text-muted">Simulate adding UG or PG sections to estimate Commerce and Computer staffing
+                requirements.</div>
+            </div>
+          </li>
+        </ol>
+
+        <a href="{{ url_for('predictor') }}" class="btn btn-soft btn-sm w-100 py-2 mt-4">
+          <i class="bi bi-graph-up-arrow me-1"></i>Launch Section-Expansion Predictor
+        </a>
+      </div>
     </div>
   </div>
 </div>
+{% endblock %}
 
+{% block scripts %}
 <script>
   function filterFacultyApprovals(status, clickedBtn) {
     const rows = document.querySelectorAll("#facultyApprovalTable .fac-approval-row");
@@ -545,6 +706,9 @@
 
     const defaultReqBtn = document.querySelector('.req-filter-btn[data-filter="pending"]');
     if (defaultReqBtn) filterHodRequests("pending", defaultReqBtn);
+    document.querySelectorAll(".load-meter-fill[data-pct]").forEach(el => {
+      el.style.width = `${el.dataset.pct}%`;
+    });
   });
 </script>
 {% endblock %}

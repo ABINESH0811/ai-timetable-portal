@@ -1,161 +1,233 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-bs-theme="light">
 
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}CCA Timetable Portal{% endblock %} — SJC CCA</title>
+
+    <!-- Prevent theme flash before stylesheet paints -->
+    <script>
+        (function () {
+            try {
+                const saved = localStorage.getItem("sjc_cca_theme");
+                const theme = (saved === "dark" || saved === "light") ? saved : "light";
+                document.documentElement.setAttribute("data-bs-theme", theme);
+            } catch (e) {
+                document.documentElement.setAttribute("data-bs-theme", "light");
+            }
+        })();
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
     {% block head_extra %}{% endblock %}
 </head>
 
-<body>
-    <nav class="navbar navbar-expand-lg portal-navbar sticky-top">
-        <div class="container-fluid px-4">
-            <a class="navbar-brand portal-brand d-flex align-items-center gap-2"
+<body class="d-flex flex-column min-vh-100">
+    <nav class="navbar navbar-expand-xl portal-navbar sticky-top">
+        <div class="container-fluid px-3 px-lg-4" style="max-width: 1440px;">
+            <a class="navbar-brand portal-brand d-flex align-items-center gap-2 py-0"
                 href="{{ url_for('faculty_portal') if session.get('role') == 'faculty' else url_for('dashboard') }}">
-                <i class="bi bi-calendar3-week-fill fs-5"></i>
-                <span>CCA Timetable Portal</span>
+                <span class="portal-brand-mark" aria-hidden="true">
+                    <i class="bi bi-calendar3-week-fill"></i>
+                </span>
+                <span class="d-flex flex-column">
+                    <span class="lh-sm">CCA Timetable Portal</span>
+                    <span class="portal-brand-sub">Dept. of Commerce (CA) &middot; SJC</span>
+                </span>
             </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+
+            <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse"
+                data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
 
             <div class="collapse navbar-collapse" id="mainNav">
                 {% if admin_username %}
-                <ul class="navbar-nav nav-pills-custom me-auto ms-lg-3 gap-1 my-2 my-lg-0">
+                <ul class="navbar-nav nav-pills-custom me-auto ms-xl-4 gap-1 my-3 my-xl-0">
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}"
                             href="{{ url_for('dashboard') }}">
-                            <i class="bi bi-speedometer2 me-1"></i>Dashboard
+                            <i class="bi bi-speedometer2"></i><span>Dashboard</span>
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'syllabi' %}active{% endif %}"
                             href="{{ url_for('syllabi') }}">
-                            <i class="bi bi-file-earmark-pdf me-1"></i>Syllabi
+                            <i class="bi bi-file-earmark-text"></i><span>Syllabi</span>
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'faculty' %}active{% endif %}"
                             href="{{ url_for('faculty') }}">
-                            <i class="bi bi-people me-1"></i>Faculty
+                            <i class="bi bi-people"></i><span>Faculty</span>
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'substitutions' %}active{% endif %}"
                             href="{{ url_for('substitutions') }}">
-                            <i class="bi bi-arrow-left-right me-1"></i>Substitutions
+                            <i class="bi bi-arrow-left-right"></i><span>Substitutions</span>
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'classes_setup' %}active{% endif %}"
                             href="{{ url_for('classes_setup') }}">
-                            <i class="bi bi-grid-3x3-gap me-1"></i>Classes &amp; Pre-Lock
+                            <i class="bi bi-grid-3x3-gap"></i><span>Classes &amp; Pre-Lock</span>
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'timetable' %}active{% endif %}"
                             href="{{ url_for('timetable') }}">
-                            <i class="bi bi-cpu me-1"></i>AI Timetable
+                            <i class="bi bi-cpu"></i><span>AI Timetable</span>
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'predictor' %}active{% endif %}"
                             href="{{ url_for('predictor') }}">
-                            <i class="bi bi-graph-up-arrow me-1"></i>Staffing Predictor
+                            <i class="bi bi-graph-up-arrow"></i><span>Predictor</span>
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'settings' %}active{% endif %}"
                             href="{{ url_for('settings') }}">
-                            <i class="bi bi-sliders me-1"></i>Settings
+                            <i class="bi bi-sliders"></i><span>Settings</span>
                         </a>
                     </li>
                 </ul>
-                <div class="d-flex align-items-center gap-3">
-                    <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
-                        <i class="bi bi-shield-lock text-primary me-1"></i>{{ admin_username }}
-                    </span>
-                    <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
-                        Logout
-                    </a>
-                </div>
-                {% elif session.get('role') == 'faculty' %}
-                <div class="d-flex align-items-center gap-2 ms-auto my-2 my-lg-0 flex-wrap">
-                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3"
-                        data-bs-toggle="modal" data-bs-target="#facultyChangePasswordModal">
-                        <i class="bi bi-key me-1"></i>Change Password
+
+                <div class="d-flex align-items-center gap-2 pb-2 pb-xl-0 flex-wrap">
+                    <button type="button" class="theme-toggle-btn js-theme-toggle" title="Switch color theme"
+                        aria-label="Switch color theme">
+                        <i class="bi bi-moon-stars-fill js-theme-icon"></i>
                     </button>
-                    <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
-                        <i class="bi bi-mortarboard-fill text-primary me-1"></i>{{ session.get('faculty_name') or
-                        session.get('user') }}
+                    <span class="user-pill">
+                        <i class="bi bi-shield-check text-primary"></i>
+                        <span>{{ admin_username }}</span>
                     </span>
                     <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-danger rounded-pill px-3">
                         <i class="bi bi-box-arrow-right me-1"></i>Logout
                     </a>
+                </div>
+
+                {% elif session.get('role') == 'faculty' %}
+                <div class="d-flex align-items-center gap-2 ms-auto my-2 my-xl-0 flex-wrap">
+                    <button type="button" class="theme-toggle-btn js-theme-toggle" title="Switch color theme"
+                        aria-label="Switch color theme">
+                        <i class="bi bi-moon-stars-fill js-theme-icon"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-soft rounded-pill px-3" data-bs-toggle="modal"
+                        data-bs-target="#facultyChangePasswordModal">
+                        <i class="bi bi-key me-1"></i>Change Password
+                    </button>
+                    <span class="user-pill">
+                        <i class="bi bi-mortarboard-fill text-primary"></i>
+                        <span>{{ session.get('faculty_name') or session.get('user') }}</span>
+                    </span>
+                    <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                        <i class="bi bi-box-arrow-right me-1"></i>Logout
+                    </a>
+                </div>
+
+                {% else %}
+                <div class="d-flex align-items-center ms-auto my-2 my-xl-0">
+                    <button type="button" class="theme-toggle-btn js-theme-toggle" title="Switch color theme"
+                        aria-label="Switch color theme">
+                        <i class="bi bi-moon-stars-fill js-theme-icon"></i>
+                    </button>
                 </div>
                 {% endif %}
             </div>
         </div>
     </nav>
 
-    <main class="container-fluid px-4 py-4" style="max-width: 1380px;">
+    <main class="container-fluid px-3 px-lg-4 py-4 flex-grow-1" style="max-width: 1400px;">
         {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-        {% for category, message in messages %}
-        <div class="alert alert-{{ category }} alert-dismissible fade show rounded-3 shadow-sm" role="alert">
-            {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <div class="mb-3">
+            {% for category, message in messages %}
+            {% set alert_cat = 'danger' if category == 'error' else category %}
+            <div class="alert alert-{{ alert_cat }} alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm border-0"
+                role="alert">
+                {% if alert_cat == 'success' %}
+                <i class="bi bi-check-circle-fill flex-shrink-0"></i>
+                {% elif alert_cat == 'danger' %}
+                <i class="bi bi-exclamation-octagon-fill flex-shrink-0"></i>
+                {% elif alert_cat == 'warning' %}
+                <i class="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
+                {% else %}
+                <i class="bi bi-info-circle-fill flex-shrink-0"></i>
+                {% endif %}
+                <div class="flex-grow-1">{{ message }}</div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            {% endfor %}
         </div>
-        {% endfor %}
         {% endif %}
         {% endwith %}
 
         {% block content %}{% endblock %}
     </main>
 
+    <footer class="portal-footer no-print">
+        <div class="container-fluid px-3 px-lg-4 d-flex flex-wrap justify-content-between align-items-center gap-2"
+            style="max-width: 1400px;">
+            <div>
+                <strong>Department of Commerce (Computer Applications)</strong> &middot; Shift II Academic Timetable
+                Portal
+            </div>
+            <div class="small">Automated Schedule Optimization &amp; Faculty Operations</div>
+        </div>
+    </footer>
+
     {% if session.get('role') == 'faculty' %}
     <div class="modal fade" id="facultyChangePasswordModal" tabindex="-1" aria-labelledby="facultyChangePasswordLabel"
         aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow rounded-4">
-                <div class="modal-header border-bottom-0 pb-0">
-                    <h5 class="modal-title fw-bold" id="facultyChangePasswordLabel" style="color: var(--navy);">
-                        <i class="bi bi-shield-lock text-primary me-2"></i>Change Password
-                    </h5>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0" id="facultyChangePasswordLabel">
+                            <i class="bi bi-shield-lock text-primary me-2"></i>Change Password
+                        </h5>
+                        <div class="small text-muted">Update your Faculty Portal sign-in credentials.</div>
+                    </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <form method="POST" action="{{ url_for('faculty_change_password') }}" id="facultyChangePwdForm">
-                    <div class="modal-body pt-3">
+                    <div class="modal-body">
                         <div class="mb-3">
-                            <label class="form-label small fw-bold">Current Password</label>
-                            <input type="password" name="current_password" class="form-control form-control-sm"
+                            <label class="form-label" for="facCurrentPwd">Current Password</label>
+                            <input type="password" name="current_password" id="facCurrentPwd"
+                                class="form-control form-control-sm" placeholder="Enter current password"
                                 autocomplete="current-password" required>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label small fw-bold">New Password</label>
+                            <label class="form-label" for="facNewPwd">New Password</label>
                             <input type="password" name="new_password" id="facNewPwd"
-                                class="form-control form-control-sm" minlength="6" autocomplete="new-password"
-                                placeholder="At least 6 characters" required>
+                                class="form-control form-control-sm" minlength="6"
+                                placeholder="Enter new password (minimum 6 characters)" autocomplete="new-password"
+                                required>
                         </div>
                         <div class="mb-2">
-                            <label class="form-label small fw-bold">Confirm New Password</label>
+                            <label class="form-label" for="facConfirmPwd">Confirm New Password</label>
                             <input type="password" name="confirm_password" id="facConfirmPwd"
-                                class="form-control form-control-sm" minlength="6" autocomplete="new-password" required>
+                                class="form-control form-control-sm" minlength="6" placeholder="Re-enter new password"
+                                autocomplete="new-password" required>
                         </div>
-                        <div id="facPwdMismatchAlert" class="small text-danger d-none mt-1">
+                        <div id="facPwdMismatchAlert" class="small text-danger d-none mt-2">
                             <i class="bi bi-exclamation-circle me-1"></i>New password and confirmation do not match.
                         </div>
                     </div>
-                    <div class="modal-footer border-top-0 pt-0">
-                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3"
-                            data-bs-dismiss="modal">
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-dismiss="modal">
                             Cancel
                         </button>
-                        <button type="submit" class="btn btn-sm btn-navy rounded-pill px-3">
+                        <button type="submit" class="btn btn-sm btn-navy px-3">
                             <i class="bi bi-check2-circle me-1"></i>Update Password
                         </button>
                     </div>
@@ -166,19 +238,64 @@
     {% endif %}
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Persistent Light / Dark Theme Switcher -->
+    <script>
+        (function () {
+            function syncThemeIcons(theme) {
+                const isDark = theme === "dark";
+                document.querySelectorAll(".js-theme-toggle").forEach(function (btn) {
+                    btn.setAttribute("title", isDark ? "Switch to light mode" : "Switch to dark mode");
+                    btn.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+                    const icon = btn.querySelector(".js-theme-icon");
+                    if (icon) {
+                        icon.className = isDark
+                            ? "bi bi-sun-fill js-theme-icon text-warning"
+                            : "bi bi-moon-stars-fill js-theme-icon";
+                    }
+                });
+            }
+
+            const current = document.documentElement.getAttribute("data-bs-theme") || "light";
+            syncThemeIcons(current);
+
+            document.querySelectorAll(".js-theme-toggle").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    const active = document.documentElement.getAttribute("data-bs-theme") === "dark" ? "dark" : "light";
+                    const next = active === "dark" ? "light" : "dark";
+                    document.documentElement.setAttribute("data-bs-theme", next);
+                    try {
+                        localStorage.setItem("sjc_cca_theme", next);
+                    } catch (e) { }
+                    syncThemeIcons(next);
+                });
+            });
+        })();
+    </script>
+
     {% if session.get('role') == 'faculty' %}
     <script>
-        document.getElementById("facultyChangePwdForm")?.addEventListener("submit", function (e) {
-            const p1 = document.getElementById("facNewPwd").value;
-            const p2 = document.getElementById("facConfirmPwd").value;
+        (function () {
+            const form = document.getElementById("facultyChangePwdForm");
+            const modalEl = document.getElementById("facultyChangePasswordModal");
             const err = document.getElementById("facPwdMismatchAlert");
-            if (p1 !== p2) {
-                e.preventDefault();
-                err?.classList.remove("d-none");
-            } else {
+
+            form?.addEventListener("submit", function (e) {
+                const p1 = document.getElementById("facNewPwd").value;
+                const p2 = document.getElementById("facConfirmPwd").value;
+                if (p1 !== p2) {
+                    e.preventDefault();
+                    err?.classList.remove("d-none");
+                } else {
+                    err?.classList.add("d-none");
+                }
+            });
+
+            modalEl?.addEventListener("hidden.bs.modal", function () {
+                form?.reset();
                 err?.classList.add("d-none");
-            }
-        });
+            });
+        })();
     </script>
     {% endif %}
     {% block scripts %}{% endblock %}

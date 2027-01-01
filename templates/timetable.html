@@ -1,27 +1,170 @@
 {% extends "base.html" %}
 {% block title %}AI Timetable Generator{% endblock %}
 
+{% block head_extra %}
+<style>
+    .gen-toolbar {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0.55rem 0.75rem;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .run-toolbar {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0.85rem 1.1rem;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .mode-switcher .btn {
+        font-size: 0.82rem;
+        padding: 0.42rem 0.85rem;
+        white-space: nowrap;
+    }
+
+    .tt-legend-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.74rem;
+        font-weight: 600;
+        padding: 0.28rem 0.68rem;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+    }
+
+    .tt-legend-fixed {
+        background-color: var(--fix-bg);
+        color: var(--fix-ink);
+        border-color: var(--border-strong);
+    }
+
+    .tt-legend-lab {
+        background-color: var(--lab-bg);
+        color: var(--lab-ink);
+        border-color: var(--lab-border);
+    }
+
+    .tt-cell-elective {
+        background-color: rgba(245, 158, 11, 0.14) !important;
+        border-color: rgba(245, 158, 11, 0.35) !important;
+    }
+
+    [data-bs-theme="dark"] .tt-cell-elective {
+        background-color: rgba(245, 158, 11, 0.2) !important;
+        border-color: rgba(245, 158, 11, 0.4) !important;
+    }
+
+    .tt-subject-title {
+        font-size: 0.82rem;
+        font-weight: 700;
+        line-height: 1.25;
+        color: var(--ink);
+    }
+
+    .tt-cell-lab .tt-subject-title {
+        color: var(--lab-ink);
+    }
+
+    .tt-faculty-sub {
+        font-size: 0.74rem;
+        color: var(--muted);
+        margin-top: 0.2rem;
+        font-weight: 500;
+    }
+
+    .staff-legend-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem 0.9rem;
+        padding-top: 0.85rem;
+        border-top: 1px solid var(--border);
+        font-size: 0.78rem;
+        color: var(--muted);
+    }
+
+    .staff-legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+    }
+
+    .staff-legend-code {
+        font-weight: 700;
+        color: var(--heading);
+    }
+
+    .swap-hint-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.76rem;
+        color: var(--muted);
+        background-color: var(--bg-subtle);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 0.26rem 0.72rem;
+    }
+
+    .load-meter {
+        height: 5px;
+        border-radius: 999px;
+        background-color: var(--border);
+        overflow: hidden;
+        margin-top: 0.3rem;
+        min-width: 72px;
+    }
+
+    .load-meter-fill {
+        height: 100%;
+        border-radius: 999px;
+    }
+
+    .audit-filter-group .btn {
+        font-size: 0.76rem;
+        padding: 0.28rem 0.65rem;
+    }
+
+    .metric-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 0.38rem 0.78rem;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background-color: var(--bg-subtle);
+        color: var(--ink-secondary);
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+<!-- Page Header + Solver Generator Bar -->
+<div class="page-header no-print">
     <div>
-        <h3 class="fw-bold mb-1" style="color: var(--navy);">AI Timetable Generator &amp; Viewer</h3>
-        <div class="text-muted small">
-            OR-Tools CP-SAT constraint solver &middot; Zero clashes, continuous co-taught labs, HoD load protection
-            &amp; locked external/GE/OE slots.
-        </div>
+        <h1 class="page-title">AI Timetable Generator &amp; Viewer</h1>
+        <p class="page-subtitle mb-0">
+            OR-Tools CP-SAT constraint solver &middot; Clash-free scheduling, continuous co-taught labs, HoD load
+            protection, and locked external slots.
+        </p>
     </div>
 
-    <!-- Generate New Schedule Form -->
-    <form method="POST" class="d-flex flex-wrap align-items-center gap-2 bg-white p-2 px-3 rounded-4 border shadow-sm">
+    <form method="POST" id="generateTimetableForm" class="gen-toolbar d-flex flex-wrap align-items-center gap-2">
         <input type="hidden" name="action" value="generate">
-        <input type="text" name="run_name" class="form-control form-control-sm" style="width: 190px;"
-            placeholder="Version name (optional)">
-        <select name="time_limit" class="form-select form-select-sm" style="width: auto;" title="Solver time limit">
+        <input type="text" name="run_name" class="form-control form-control-sm" style="width: 195px;"
+            placeholder="Optional version name" aria-label="Optional version name">
+        <select name="time_limit" class="form-select form-select-sm" style="width: auto;"
+            aria-label="Solver time limit">
             <option value="10">10s Fast</option>
             <option value="15" selected>15s Balanced</option>
             <option value="30">30s Deep Opt.</option>
         </select>
-        <button type="submit" class="btn btn-navy btn-sm px-3" id="genBtn">
+        <button type="submit" class="btn btn-navy btn-sm px-3 py-2" id="genBtn">
             <i class="bi bi-cpu me-1"></i>Generate Timetable
         </button>
     </form>
@@ -29,28 +172,29 @@
 
 {% if current_run %}
 <!-- Run Control Bar -->
-<div class="card-soft p-3 mb-4">
+<div class="run-toolbar mb-4 no-print">
     <div class="row g-3 align-items-center">
-        <!-- Run Switcher -->
-        <div class="col-lg-5 d-flex flex-wrap align-items-center gap-2">
-            <form method="GET" class="d-flex align-items-center gap-2 flex-grow-1">
+        <!-- Snapshot Switcher -->
+        <div class="col-xl-5">
+            <form method="GET" class="d-flex align-items-center gap-2">
                 <input type="hidden" name="mode" value="{{ view_mode }}">
                 <input type="hidden" name="class_id" value="{{ selected_class_id or '' }}">
                 <input type="hidden" name="fac" value="{{ selected_fac }}">
-                <label class="small fw-semibold text-muted text-nowrap">Snapshot:</label>
-                <select name="run_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                <label class="small fw-semibold text-muted text-nowrap mb-0" for="runSelect">Snapshot</label>
+                <select name="run_id" id="runSelect" class="form-select form-select-sm" onchange="this.form.submit()">
                     {% for r in runs %}
                     <option value="{{ r.id }}" {% if r.id==current_run.id %}selected{% endif %}>
-                        #{{ r.id }} · {{ r.name }} ({{ r.solver_status }}){% if r.is_published %} ★ Official{% endif %}
+                        #{{ r.id }} &middot; {{ r.name }} ({{ r.solver_status }}){% if r.is_published %} &starf;
+                        Official{% endif %}
                     </option>
                     {% endfor %}
                 </select>
             </form>
         </div>
 
-        <!-- Mode Tabs -->
-        <div class="col-lg-4 text-lg-center">
-            <div class="btn-group btn-group-sm" role="group">
+        <!-- View Mode Tabs -->
+        <div class="col-xl-4 text-xl-center">
+            <div class="btn-group mode-switcher" role="group" aria-label="Timetable View Mode">
                 <a href="{{ url_for('timetable', run_id=current_run.id, mode='class', class_id=selected_class_id) }}"
                     class="btn {% if view_mode == 'class' %}btn-navy{% else %}btn-outline-secondary{% endif %}">
                     <i class="bi bi-grid-3x3 me-1"></i>Class View
@@ -69,21 +213,26 @@
             </div>
         </div>
 
-        <!-- Export & Publish Actions -->
-        <div class="col-lg-3 d-flex justify-content-lg-end flex-wrap gap-2">
-            <a href="{{ url_for('export_pdf', run_id=current_run.id) }}"
-                class="btn btn-sm btn-outline-primary rounded-pill">
+        <!-- Export, Print & Publish Actions -->
+        <div class="col-xl-3 d-flex justify-content-xl-end flex-wrap align-items-center gap-2">
+            <a href="{{ url_for('export_pdf', run_id=current_run.id) }}" class="btn btn-sm btn-outline-primary px-2"
+                title="Download PDF">
                 <i class="bi bi-file-earmark-pdf me-1"></i>PDF
             </a>
-            <a href="{{ url_for('export_excel', run_id=current_run.id) }}"
-                class="btn btn-sm btn-outline-success rounded-pill">
+            <a href="{{ url_for('export_excel', run_id=current_run.id) }}" class="btn btn-sm btn-outline-success px-2"
+                title="Download Excel">
                 <i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel
             </a>
+            <button type="button" class="btn btn-sm btn-outline-secondary px-2" onclick="window.print()"
+                title="Print active view" aria-label="Print active view">
+                <i class="bi bi-printer"></i>
+            </button>
+
             {% if not current_run.is_published %}
             <form method="POST" class="d-inline">
                 <input type="hidden" name="action" value="publish">
                 <input type="hidden" name="run_id" value="{{ current_run.id }}">
-                <button type="submit" class="btn btn-sm btn-success rounded-pill px-3">
+                <button type="submit" class="btn btn-sm btn-success px-3">
                     <i class="bi bi-check2-all me-1"></i>Publish
                 </button>
             </form>
@@ -96,13 +245,16 @@
     </div>
 </div>
 
-<!-- Live Clash Alert Banner -->
-<div id="swapAlert"></div>
+<!-- Live Swap Feedback & Clash Alert Banner -->
+<div id="swapAlert" class="no-print"></div>
+
 {% if clashes %}
-<div class="alert alert-danger rounded-3 shadow-sm">
-    <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>{{ clashes|length }} Faculty Clash(es)
-        Detected</div>
-    <ul class="mb-0 small">
+<div class="alert alert-danger border-0 shadow-sm mb-4" role="alert">
+    <div class="fw-bold mb-1 d-flex align-items-center gap-2">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>{{ clashes|length }} Faculty Clash(es) Detected</span>
+    </div>
+    <ul class="mb-0 small ps-3">
         {% for cl in clashes %}
         <li><strong>{{ cl.faculty }}</strong> at <strong>{{ cl.slot }}</strong>: {{ cl.detail }}</li>
         {% endfor %}
@@ -110,15 +262,15 @@
 </div>
 {% endif %}
 
-<!-- ==================== CLASS VIEW ==================== -->
+<!-- ==================== MODE 1: CLASS VIEW ==================== -->
 {% if view_mode == 'class' %}
-<div class="card-soft p-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-        <form method="GET" class="d-flex align-items-center gap-2">
+<div class="card-soft">
+    <div class="card-soft-header">
+        <form method="GET" class="d-flex flex-wrap align-items-center gap-2 no-print">
             <input type="hidden" name="run_id" value="{{ current_run.id }}">
             <input type="hidden" name="mode" value="class">
-            <label class="fw-bold small text-muted">Select Class:</label>
-            <select name="class_id" class="form-select form-select-sm" style="min-width: 220px;"
+            <label class="small fw-semibold text-muted mb-0" for="classViewSelect">Class / Section</label>
+            <select name="class_id" id="classViewSelect" class="form-select form-select-sm" style="min-width: 240px;"
                 onchange="this.form.submit()">
                 {% for c in classes %}
                 <option value="{{ c.id }}" {% if c.id==selected_class_id %}selected{% endif %}>
@@ -128,93 +280,92 @@
             </select>
         </form>
 
-        <div class="d-flex flex-wrap align-items-center gap-2 small">
-            <span class="badge rounded-pill px-2 py-1"
-                style="background: var(--fix-bg); color: #475569; border: 1px solid #cbd5e1;">
-                <i class="bi bi-lock-fill me-1"></i>External Fixed
+        <div class="d-flex flex-wrap align-items-center gap-2 no-print">
+            <span class="tt-legend-chip tt-legend-fixed">
+                <i class="bi bi-lock-fill"></i>External Fixed
             </span>
-            <span
-                class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2 py-1">
-                <i class="bi bi-lock-fill me-1"></i>Dept GE / OE
+            <span class="tt-legend-chip bg-warning-subtle text-warning-emphasis border-warning-subtle">
+                <i class="bi bi-lock-fill"></i>Dept GE / OE
             </span>
-            <span class="badge rounded-pill px-2 py-1"
-                style="background: var(--lab-bg); color: #0369a1; border: 1px solid var(--lab-border);">
-                Practical Lab
+            <span class="tt-legend-chip tt-legend-lab">
+                <i class="bi bi-pc-display"></i>Practical Lab
             </span>
-            <span class="text-muted ms-2"><i class="bi bi-hand-index-thumb me-1"></i>Tap two unlocked cells to
-                swap</span>
+            <span class="swap-hint-pill" id="swapStatusHint">
+                <i class="bi bi-hand-index-thumb text-primary"></i>
+                <span>Click two unlocked slots to swap</span>
+            </span>
         </div>
     </div>
 
-    <div class="table-responsive">
-        <table class="table table-bordered tt-table" id="classGridTable" data-run-id="{{ current_run.id }}"
-            data-class-id="{{ selected_class_id }}">
-            <thead>
-                <tr>
-                    <th class="day-col">DAY</th>
-                    <th>HOUR 1</th>
-                    <th>HOUR 2</th>
-                    <th>HOUR 3</th>
-                    <th>HOUR 4</th>
-                    <th>HOUR 5</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for d in range(6) %}
-                <tr>
-                    <th class="day-col">{{ day_labels[d] }}</th>
-                    {% for h in [1,2,3,4,5] %}
-                    {% set cell = class_grid.get((d, h)) %}
-                    {% set slot = cell.slot if cell else None %}
-                    {% set is_clash = cell.clash if cell else False %}
-                    {% set is_locked = slot.is_fixed if slot else False %}
-                    <td class="
-                {% if is_clash %}tt-cell-clash
-                {% elif slot and slot.is_fixed and slot.faculty_initials %}bg-warning-subtle
-                {% elif slot and slot.is_fixed %}tt-cell-fixed
-                {% elif slot and slot.is_lab %}tt-cell-lab
-                {% endif %}
-                {% if not is_locked %}tt-cell-swappable{% endif %}" data-day="{{ d }}" data-hour="{{ h }}"
-                        data-fixed="{{ '1' if is_locked else '0' }}">
-                        {% if slot %}
-                        <div class="fw-bold small lh-sm">
-                            {% if slot.is_fixed %}<i class="bi bi-lock-fill text-muted me-1"
-                                style="font-size: 0.7rem;"></i>{% endif %}
-                            {{ slot.subject_label }}
-                        </div>
-                        {% if slot.faculty_initials %}
-                        <div class="small text-muted mt-1">{{ slot.faculty_initials.replace('+', ' / ') }}</div>
-                        {% endif %}
-                        {% else %}
-                        <span class="text-muted small">—</span>
-                        {% endif %}
-                    </td>
+    <div class="card-soft-body">
+        <div class="table-responsive">
+            <table class="table table-bordered tt-table" id="classGridTable" data-run-id="{{ current_run.id }}"
+                data-class-id="{{ selected_class_id }}">
+                <thead>
+                    <tr>
+                        <th class="day-col">DAY</th>
+                        <th>HOUR 1</th>
+                        <th>HOUR 2</th>
+                        <th>HOUR 3</th>
+                        <th>HOUR 4</th>
+                        <th>HOUR 5</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for d in range(6) %}
+                    <tr>
+                        <th class="day-col">{{ day_labels[d] }}</th>
+                        {% for h in [1,2,3,4,5] %}
+                        {% set cell = class_grid.get((d, h)) %}
+                        {% set slot = cell.slot if cell else None %}
+                        {% set is_clash = cell.clash if cell else False %}
+                        {% set is_locked = slot.is_fixed if slot else False %}
+                        <td class="{% if is_clash %}tt-cell-clash{% elif slot and slot.is_fixed and slot.faculty_initials %}tt-cell-elective{% elif slot and slot.is_fixed %}tt-cell-fixed{% elif slot and slot.is_lab %}tt-cell-lab{% endif %} {% if not is_locked %}tt-cell-swappable{% endif %}"
+                            data-day="{{ d }}" data-hour="{{ h }}" data-day-label="{{ day_labels[d] }}"
+                            data-fixed="{{ '1' if is_locked else '0' }}">
+                            {% if slot %}
+                            <div class="tt-subject-title">
+                                {% if slot.is_fixed %}
+                                <i class="bi bi-lock-fill text-muted me-1" style="font-size: 0.68rem;"></i>
+                                {% endif %}
+                                {{ slot.subject_label }}
+                            </div>
+                            {% if slot.faculty_initials %}
+                            <div class="tt-faculty-sub">{{ slot.faculty_initials.replace('+', ' / ') }}</div>
+                            {% endif %}
+                            {% else %}
+                            <span class="text-muted small">&mdash;</span>
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    </tr>
                     {% endfor %}
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+                </tbody>
+            </table>
+        </div>
 
-    <!-- Staff Legend -->
-    <div class="mt-3 pt-3 border-top small text-muted">
-        <strong>Staff Initials:</strong>
-        {% for f in faculty_list %}
-        <span class="me-2"><strong>{{ f.initials }}</strong>: {{ f.name }}</span>{% if not loop.last %}&middot; {% endif
-        %}
-        {% endfor %}
+        <!-- Staff Initials Legend -->
+        <div class="staff-legend-grid mt-3">
+            <span class="fw-semibold text-body">Staff Key:</span>
+            {% for f in faculty_list %}
+            <span class="staff-legend-item">
+                <span class="staff-legend-code">{{ f.initials }}</span>
+                <span>{{ f.name }}</span>
+            </span>
+            {% endfor %}
+        </div>
     </div>
 </div>
 
-<!-- ==================== FACULTY VIEW ==================== -->
+<!-- ==================== MODE 2: FACULTY VIEW ==================== -->
 {% elif view_mode == 'faculty' %}
-<div class="card-soft p-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-        <form method="GET" class="d-flex align-items-center gap-2">
+<div class="card-soft">
+    <div class="card-soft-header">
+        <form method="GET" class="d-flex flex-wrap align-items-center gap-2 no-print">
             <input type="hidden" name="run_id" value="{{ current_run.id }}">
             <input type="hidden" name="mode" value="faculty">
-            <label class="fw-bold small text-muted">Select Faculty:</label>
-            <select name="fac" class="form-select form-select-sm" style="min-width: 280px;"
+            <label class="small fw-semibold text-muted mb-0" for="facultyViewSelect">Faculty Member</label>
+            <select name="fac" id="facultyViewSelect" class="form-select form-select-sm" style="min-width: 290px;"
                 onchange="this.form.submit()">
                 {% for f in faculty_list %}
                 <option value="{{ f.initials }}" {% if f.initials==selected_fac %}selected{% endif %}>
@@ -226,15 +377,16 @@
 
         {% if audit %}
         {% for r in audit.faculty_rows if r.initials == selected_fac %}
-        <div class="d-flex flex-wrap gap-2">
-            <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2">
-                Total: {{ r.total_hours }} / {{ r.max_hours }} hrs
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="metric-chip">
+                <i class="bi bi-clock text-primary"></i>
+                <span>Load: {{ r.total_hours }} / {{ r.max_hours }} hrs</span>
             </span>
             <span class="badge badge-stream-{{ r.stream|lower }} rounded-pill px-3 py-2">
-                Stream: {{ r.stream }}
+                {{ r.stream }}
             </span>
             <span
-                class="badge {% if r.status == 'Overloaded' %}bg-danger{% else %}bg-success{% endif %} rounded-pill px-3 py-2">
+                class="badge rounded-pill px-3 py-2 {% if r.status == 'Overloaded' %}bg-danger-subtle text-danger{% elif r.status == 'Underutilized' %}bg-warning-subtle text-warning-emphasis{% else %}bg-success-subtle text-success{% endif %}">
                 {{ r.status }}
             </span>
         </div>
@@ -242,209 +394,339 @@
         {% endif %}
     </div>
 
-    <div class="table-responsive">
-        <table class="table table-bordered tt-table">
-            <thead>
-                <tr>
-                    <th class="day-col">DAY</th>
-                    <th>HOUR 1</th>
-                    <th>HOUR 2</th>
-                    <th>HOUR 3</th>
-                    <th>HOUR 4</th>
-                    <th>HOUR 5</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for d in range(6) %}
-                <tr>
-                    <th class="day-col">{{ day_labels[d] }}</th>
-                    {% for h in [1,2,3,4,5] %}
-                    {% set fcell = faculty_grid.get((d, h)) %}
-                    {% if fcell %}
-                    <td
-                        class="{% if fcell.clash %}tt-cell-clash{% elif fcell['items'][0].is_bca %}bg-warning-subtle{% elif fcell['items'][0].is_lab %}tt-cell-lab{% endif %}">
-                        {% for item in fcell['items'] %}
-                        <div class="fw-bold small lh-sm">{{ item.subject }}</div>
-                        <div class="small text-muted">{{ item.class_name }}</div>
+    <div class="card-soft-body">
+        <div class="table-responsive">
+            <table class="table table-bordered tt-table">
+                <thead>
+                    <tr>
+                        <th class="day-col">DAY</th>
+                        <th>HOUR 1</th>
+                        <th>HOUR 2</th>
+                        <th>HOUR 3</th>
+                        <th>HOUR 4</th>
+                        <th>HOUR 5</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for d in range(6) %}
+                    <tr>
+                        <th class="day-col">{{ day_labels[d] }}</th>
+                        {% for h in [1,2,3,4,5] %}
+                        {% set fcell = faculty_grid.get((d, h)) %}
+                        {% if fcell %}
+                        <td
+                            class="{% if fcell.clash %}tt-cell-clash{% elif fcell['items'][0].is_bca %}tt-cell-elective{% elif fcell['items'][0].is_lab %}tt-cell-lab{% endif %}">
+                            {% for item in fcell['items'] %}
+                            <div class="tt-subject-title">{{ item.subject }}</div>
+                            <div class="tt-faculty-sub">{{ item.class_name }}</div>
+                            {% endfor %}
+                        </td>
+                        {% else %}
+                        <td class="text-muted small">&mdash;</td>
+                        {% endif %}
                         {% endfor %}
-                    </td>
-                    {% else %}
-                    <td class="text-muted small">—</td>
-                    {% endif %}
+                    </tr>
                     {% endfor %}
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top small no-print">
+            <span class="tt-legend-chip tt-legend-lab"><i class="bi bi-pc-display"></i>Lab Session</span>
+            <span class="tt-legend-chip bg-warning-subtle text-warning-emphasis border-warning-subtle"><i
+                    class="bi bi-building"></i>External / BCA Duty</span>
+            <span class="tt-legend-chip bg-danger-subtle text-danger border-danger-subtle"><i
+                    class="bi bi-exclamation-octagon"></i>Clash Slot</span>
+        </div>
     </div>
 </div>
 
-<!-- ==================== CLASH & WORKLOAD AUDIT VIEW ==================== -->
+<!-- ==================== MODE 3: CLASH & WORKLOAD AUDIT VIEW ==================== -->
 {% elif view_mode == 'audit' %}
-<div class="card-soft p-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+<div class="card-soft">
+    <div class="card-soft-header">
         <div>
-            <h5 class="fw-bold mb-0">Workload &amp; Clash Verification Audit</h5>
-            <div class="small text-muted">
+            <h2 class="section-title">
+                <i class="bi bi-shield-check text-primary"></i>
+                <span>Workload &amp; Clash Verification Audit</span>
+            </h2>
+            <div class="small mt-1">
                 {% if clashes|length == 0 %}
-                <span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Zero faculty clashes
-                    across all 30 periods.</span>
+                <span class="text-success fw-semibold">
+                    <i class="bi bi-check-circle-fill me-1"></i>Zero faculty clashes across all 30 cycle periods.
+                </span>
                 {% else %}
-                <span class="text-danger fw-semibold">{{ clashes|length }} clash(es) require manual swap or
-                    re-generation.</span>
+                <span class="text-danger fw-semibold">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ clashes|length }} clash(es) require manual
+                    swap or re-generation.
+                </span>
                 {% endif %}
             </div>
         </div>
-        {% if audit %}
-        <div class="d-flex flex-wrap gap-2 small">
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            {% if audit %}
             <span class="badge badge-stream-commerce rounded-pill px-3 py-2">Commerce: {{ audit.dept_totals.Commerce }}
                 hrs</span>
             <span class="badge badge-stream-computer rounded-pill px-3 py-2">Computer: {{ audit.dept_totals.Computer }}
                 hrs</span>
             <span class="badge badge-stream-hybrid rounded-pill px-3 py-2">Hybrid: {{ audit.dept_totals.Hybrid }}
                 hrs</span>
-            <span class="badge bg-secondary-subtle text-dark rounded-pill px-3 py-2">BCA Duties: {{
-                audit.dept_totals.BCA }} hrs</span>
+            <span class="metric-chip">BCA: {{ audit.dept_totals.BCA }} hrs</span>
+            {% endif %}
         </div>
-        {% endif %}
     </div>
 
     {% if audit %}
-    <div class="table-responsive">
-        <table class="table table-sm align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Faculty</th>
-                    <th>Designation</th>
-                    <th>Stream</th>
-                    <th class="text-center">Comm.</th>
-                    <th class="text-center">Comp.</th>
-                    <th class="text-center">Hybrid</th>
-                    <th class="text-center">BCA</th>
-                    <th class="text-center">Lab (L/A)</th>
-                    <th class="text-center">Daily Spread (A–F)</th>
-                    <th class="text-center">Total / Cap</th>
-                    <th class="text-center">Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for r in audit.faculty_rows %}
-                <tr>
-                    <td>
-                        <a href="{{ url_for('timetable', run_id=current_run.id, mode='faculty', fac=r.initials) }}"
-                            class="text-decoration-none fw-bold text-primary">{{ r.initials }}</a>
-                        <span class="small text-muted ms-1">{{ r.name }}</span>
-                    </td>
-                    <td class="small">{{ r.designation }}</td>
-                    <td><span class="badge rounded-pill badge-stream-{{ r.stream|lower }}">{{ r.stream }}</span></td>
-                    <td class="text-center">{{ r.commerce_hours }}</td>
-                    <td class="text-center">{{ r.computer_hours }}</td>
-                    <td class="text-center">{{ r.hybrid_hours }}</td>
-                    <td class="text-center">{{ r.bca_hours }}</td>
-                    <td class="text-center small text-muted">{{ r.lab_lead_hours }} / {{ r.lab_assist_hours }}</td>
-                    <td class="text-center small font-monospace">{{ r.daily_counts|join(' · ') }}</td>
-                    <td class="text-center fw-bold">{{ r.total_hours }} / {{ r.max_hours }}</td>
-                    <td class="text-center">
-                        {% if r.status == 'Overloaded' %}
-                        <span class="badge bg-danger-subtle text-danger rounded-pill">+{{ r.overload_hours }}
-                            Over</span>
-                        {% elif r.status == 'Underutilized' %}
-                        <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill">Light</span>
-                        {% else %}
-                        <span class="badge bg-success-subtle text-success rounded-pill">Balanced</span>
-                        {% endif %}
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div class="px-3 py-2 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2 no-print"
+        style="background-color: var(--bg-subtle);">
+        <span class="small text-muted">Click any faculty initials to inspect their individual 6&times;5 grid.</span>
+        <div class="btn-group audit-filter-group" role="group" aria-label="Filter audit by workload status">
+            <button type="button" class="btn btn-navy audit-filter-btn active"
+                onclick="filterAuditRows('all', this)">All ({{ audit.faculty_rows|length }})</button>
+            <button type="button" class="btn btn-outline-secondary audit-filter-btn"
+                onclick="filterAuditRows('Balanced', this)">Balanced</button>
+            <button type="button" class="btn btn-outline-secondary audit-filter-btn"
+                onclick="filterAuditRows('Overloaded', this)">Overloaded</button>
+            <button type="button" class="btn btn-outline-secondary audit-filter-btn"
+                onclick="filterAuditRows('Underutilized', this)">Light</button>
+        </div>
+    </div>
+
+    <div class="card-soft-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0" id="auditWorkloadTable">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Faculty</th>
+                        <th>Designation</th>
+                        <th>Stream</th>
+                        <th class="text-center">Comm.</th>
+                        <th class="text-center">Comp.</th>
+                        <th class="text-center">Hybrid</th>
+                        <th class="text-center">BCA</th>
+                        <th class="text-center">Lab (L/A)</th>
+                        <th class="text-center">Daily Spread (A&ndash;F)</th>
+                        <th class="text-center">Total / Cap</th>
+                        <th class="text-center pe-3">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in audit.faculty_rows %}
+                    {% set pct = ((r.total_hours / r.max_hours) * 100)|round|int if r.max_hours else 0 %}
+                    <tr class="audit-row" data-status="{{ r.status }}">
+                        <td class="ps-3 text-nowrap">
+                            <a href="{{ url_for('timetable', run_id=current_run.id, mode='faculty', fac=r.initials) }}"
+                                class="text-decoration-none fw-bold text-primary">{{ r.initials }}</a>
+                            <span class="small text-muted ms-1">{{ r.name }}</span>
+                        </td>
+                        <td class="small text-muted">{{ r.designation }}</td>
+                        <td>
+                            <span class="badge rounded-pill badge-stream-{{ r.stream|lower }}">{{ r.stream }}</span>
+                        </td>
+                        <td class="text-center small">{{ r.commerce_hours }}</td>
+                        <td class="text-center small">{{ r.computer_hours }}</td>
+                        <td class="text-center small">{{ r.hybrid_hours }}</td>
+                        <td class="text-center small">{{ r.bca_hours }}</td>
+                        <td class="text-center small text-muted">{{ r.lab_lead_hours }} / {{ r.lab_assist_hours }}</td>
+                        <td class="text-center small font-monospace">{{ r.daily_counts|join(' · ') }}</td>
+                        <td class="text-center">
+                            <div class="fw-bold small">{{ r.total_hours }} / {{ r.max_hours }}</div>
+                            <div class="load-meter mx-auto">
+                                <div class="load-meter-fill {% if r.status == 'Overloaded' %}bg-danger{% elif r.status == 'Underutilized' %}bg-warning{% else %}bg-success{% endif %}"
+                                    data-pct="{{ [pct, 100]|min }}"></div>
+                            </div>
+                        </td>
+                        <td class="text-center pe-3">
+                            {% if r.status == 'Overloaded' %}
+                            <span class="badge bg-danger-subtle text-danger rounded-pill px-2">+{{ r.overload_hours }}
+                                Over</span>
+                            {% elif r.status == 'Underutilized' %}
+                            <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill px-2">Light</span>
+                            {% else %}
+                            <span class="badge bg-success-subtle text-success rounded-pill px-2">Balanced</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    <tr id="auditEmptyFilterRow" class="d-none">
+                        <td colspan="11" class="text-center text-muted py-4">
+                            No faculty rows match the selected workload status.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
     </div>
     {% endif %}
 </div>
 {% endif %}
 
 {% else %}
-<div class="card-soft p-5 text-center">
-    <i class="bi bi-cpu fs-1 text-primary d-block mb-2"></i>
-    <h5 class="fw-bold">No Timetable Generated Yet</h5>
-    <p class="text-muted small mb-0">Click <strong>Generate Timetable</strong> above to run the Google OR-Tools CP-SAT
-        engine.</p>
+<!-- Empty State when No Timetable Exists Yet -->
+<div class="card-soft p-4">
+    <div class="empty-state py-5">
+        <i class="bi bi-cpu fs-1 text-primary d-block mb-2 opacity-75"></i>
+        <h5 class="fw-bold mb-1">No Timetable Generated Yet</h5>
+        <p class="text-muted small mb-0">
+            Click <strong>Generate Timetable</strong> above to run the Google OR-Tools CP-SAT constraint solver.
+        </p>
+    </div>
 </div>
 {% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script>
-    // Show spinner while CP-SAT is solving
-    document.getElementById('genBtn')?.closest('form')?.addEventListener('submit', function () {
-        const btn = document.getElementById('genBtn');
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Solving...';
-    });
+    (function () {
+        // Hydrate audit utilization meters
+        document.querySelectorAll(".load-meter-fill[data-pct]").forEach(el => {
+            el.style.width = `${el.dataset.pct}%`;
+        });
 
-    // Tap-to-swap manual editor on Class View
-    const gridTable = document.getElementById('classGridTable');
-    if (gridTable) {
-        const runId = gridTable.dataset.runId;
-        const classId = parseInt(gridTable.dataset.classId, 10);
-        let selectedCell = null;
+        // Show spinner while CP-SAT is solving
+        const genForm = document.getElementById("generateTimetableForm");
+        const genBtn = document.getElementById("genBtn");
+        genForm?.addEventListener("submit", function () {
+            if (!genBtn || genBtn.disabled) return;
+            genBtn.dataset.originalHtml = genBtn.innerHTML;
+            genBtn.disabled = true;
+            genBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Solving...';
+        });
 
-        const showAlert = (msg, type = 'warning') => {
-            document.getElementById('swapAlert').innerHTML =
-                `<div class="alert alert-${type} alert-dismissible fade show rounded-3 small shadow-sm" role="alert">
-          ${msg}
-          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>`;
-        };
+        window.addEventListener("pageshow", function () {
+            if (genBtn && genBtn.disabled && genBtn.dataset.originalHtml) {
+                genBtn.disabled = false;
+                genBtn.innerHTML = genBtn.dataset.originalHtml;
+            }
+        });
 
-        gridTable.querySelectorAll('td[data-day]').forEach(td => {
-            td.addEventListener('click', async () => {
-                if (td.dataset.fixed === '1') {
-                    showAlert('Locked periods (External subjects or GE / OE fixed slots) cannot be moved here. Edit them in Classes & Pre-Lock Setup.');
-                    return;
-                }
+        // Tap-to-swap manual editor on Class View
+        const gridTable = document.getElementById("classGridTable");
+        const swapHint = document.getElementById("swapStatusHint");
+        if (gridTable) {
+            const runId = gridTable.dataset.runId;
+            const classId = parseInt(gridTable.dataset.classId, 10);
+            let selectedCell = null;
 
-                if (!selectedCell) {
-                    selectedCell = td;
-                    td.classList.add('tt-cell-selected');
-                    return;
-                }
+            const setHint = (html) => {
+                if (swapHint) swapHint.innerHTML = html;
+            };
 
-                if (selectedCell === td) {
-                    td.classList.remove('tt-cell-selected');
+            const clearSelection = () => {
+                if (selectedCell) {
+                    selectedCell.classList.remove("tt-cell-selected");
                     selectedCell = null;
-                    return;
                 }
+                setHint('<i class="bi bi-hand-index-thumb text-primary"></i><span>Click two unlocked slots to swap</span>');
+            };
 
-                const payload = {
-                    class_id: classId,
-                    d1: parseInt(selectedCell.dataset.day, 10),
-                    h1: parseInt(selectedCell.dataset.hour, 10),
-                    d2: parseInt(td.dataset.day, 10),
-                    h2: parseInt(td.dataset.hour, 10),
-                };
+            const showAlert = (msg, type = "warning") => {
+                const container = document.getElementById("swapAlert");
+                if (!container) return;
+                container.innerHTML = "";
 
-                selectedCell.classList.remove('tt-cell-selected');
-                selectedCell = null;
+                const alertDiv = document.createElement("div");
+                alertDiv.className = `alert alert-${type} alert-dismissible fade show border-0 small shadow-sm d-flex align-items-center gap-2 mb-3`;
+                alertDiv.setAttribute("role", "alert");
 
-                try {
-                    const resp = await fetch(`/api/timetable/${runId}/swap`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload),
-                    });
-                    const data = await resp.json();
-                    if (!resp.ok || !data.ok) {
-                        showAlert(data.error || 'Swap failed.', 'danger');
-                        return;
-                    }
-                    window.location.reload();
-                } catch (err) {
-                    showAlert('Network error while swapping cells.', 'danger');
+                const icon = document.createElement("i");
+                icon.className = type === "danger" ? "bi bi-exclamation-octagon-fill" : "bi bi-info-circle-fill";
+
+                const text = document.createElement("span");
+                text.className = "flex-grow-1";
+                text.textContent = msg;
+
+                const closeBtn = document.createElement("button");
+                closeBtn.type = "button";
+                closeBtn.className = "btn-close";
+                closeBtn.setAttribute("data-bs-dismiss", "alert");
+                closeBtn.setAttribute("aria-label", "Close");
+
+                alertDiv.appendChild(icon);
+                alertDiv.appendChild(text);
+                alertDiv.appendChild(closeBtn);
+                container.appendChild(alertDiv);
+            };
+
+            document.addEventListener("keydown", (e) => {
+                if (e.key === "Escape" && selectedCell) {
+                    clearSelection();
                 }
             });
-        });
-    }
 
+            gridTable.querySelectorAll("td[data-day]").forEach(td => {
+                td.addEventListener("click", async () => {
+                    if (td.dataset.fixed === "1") {
+                        showAlert("Locked periods (External subjects or GE / OE fixed slots) cannot be moved here. Edit them in Classes & Pre-Lock.");
+                        return;
+                    }
+
+                    if (!selectedCell) {
+                        selectedCell = td;
+                        td.classList.add("tt-cell-selected");
+                        setHint(`<i class="bi bi-arrow-left-right text-warning"></i><span>Selected Day ${td.dataset.dayLabel} H${td.dataset.hour} — click target slot or press Esc</span>`);
+                        return;
+                    }
+
+                    if (selectedCell === td) {
+                        clearSelection();
+                        return;
+                    }
+
+                    const payload = {
+                        class_id: classId,
+                        d1: parseInt(selectedCell.dataset.day, 10),
+                        h1: parseInt(selectedCell.dataset.hour, 10),
+                        d2: parseInt(td.dataset.day, 10),
+                        h2: parseInt(td.dataset.hour, 10),
+                    };
+
+                    clearSelection();
+
+                    try {
+                        const resp = await fetch(`/api/timetable/${runId}/swap`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(payload),
+                        });
+                        const data = await resp.json();
+                        if (!resp.ok || !data.ok) {
+                            showAlert(data.error || "Swap failed.", "danger");
+                            return;
+                        }
+                        window.location.reload();
+                    } catch (err) {
+                        showAlert("Network error while swapping cells.", "danger");
+                    }
+                });
+            });
+        }
+    })();
+
+    function filterAuditRows(statusKey, clickedBtn) {
+        const rows = document.querySelectorAll("#auditWorkloadTable tbody tr.audit-row");
+        const emptyRow = document.getElementById("auditEmptyFilterRow");
+
+        document.querySelectorAll(".audit-filter-btn").forEach(btn => {
+            btn.classList.remove("btn-navy", "active");
+            btn.classList.add("btn-outline-secondary");
+        });
+        if (clickedBtn) {
+            clickedBtn.classList.remove("btn-outline-secondary");
+            clickedBtn.classList.add("btn-navy", "active");
+        }
+
+        let visible = 0;
+        rows.forEach(tr => {
+            const match = (statusKey === "all" || tr.dataset.status === statusKey);
+            tr.classList.toggle("d-none", !match);
+            if (match) visible++;
+        });
+
+        if (emptyRow) {
+            emptyRow.classList.toggle("d-none", visible > 0 || rows.length === 0);
+        }
+    }
 </script>
-{% endblock %}`
+{% endblock %}

@@ -1,28 +1,79 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" data-bs-theme="light">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ERP Portal Login | Dept. of Commerce (CA) — St. Joseph's College</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Portal Sign In | Dept. of Commerce (CA) — St. Joseph's College</title>
 
-    <!-- Bootstrap 5 + Icons + Institutional Typography -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Prevent theme flash before stylesheet paints -->
+    <script>
+        (function () {
+            try {
+                const saved = localStorage.getItem("sjc_cca_theme");
+                const theme = (saved === "dark" || saved === "light") ? saved : "light";
+                document.documentElement.setAttribute("data-bs-theme", theme);
+            } catch (e) {
+                document.documentElement.setAttribute("data-bs-theme", "light");
+            }
+        })();
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap"
         rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
     <style>
         :root {
-            --erp-navy-deep: #061124;
-            --erp-navy-mid: #0c2348;
-            --erp-gold: #e0b85c;
-            --erp-faculty-accent: #60a5fa;
-            --glass-border: rgba(255, 255, 255, 0.22);
-            --glass-border-top: rgba(255, 255, 255, 0.38);
+            --bg-page: #f3f6fb;
+            --bg-card: #ffffff;
+            --bg-subtle: #f8fafc;
+            --navy: #14346b;
+            --navy-hover: #0e2650;
+            --navy-soft: #eaf1fc;
+            --navy-border: #c7d9f7;
+            --faculty-accent: #2563eb;
+            --faculty-hover: #1d4ed8;
+            --masthead-bg: #0c1f3f;
+            --masthead-deep: #08152c;
+            --gold: #d4a441;
+            --gold-soft: #f6e3ad;
+            --heading: #0f254c;
+            --ink: #0f172a;
+            --ink-secondary: #334155;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --border-strong: #cbd5e1;
+            --radius: 16px;
+            --radius-sm: 10px;
+            --shadow-card: 0 12px 32px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+            --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.16);
+        }
+
+        [data-bs-theme="dark"] {
+            --bg-page: #0b1120;
+            --bg-card: #111a2e;
+            --bg-subtle: #162238;
+            --navy: #2563eb;
+            --navy-hover: #1d4ed8;
+            --navy-soft: rgba(37, 99, 235, 0.18);
+            --navy-border: rgba(96, 165, 250, 0.34);
+            --faculty-accent: #3b82f6;
+            --faculty-hover: #2563eb;
+            --masthead-bg: #081326;
+            --masthead-deep: #050d1c;
+            --heading: #f1f5f9;
+            --ink: #e2e8f0;
+            --ink-secondary: #cbd5e1;
+            --muted: #94a3b8;
+            --border: #23314d;
+            --border-strong: #334669;
+            --shadow-card: 0 18px 42px rgba(0, 0, 0, 0.45);
+            --focus-ring: 0 0 0 3px rgba(96, 165, 250, 0.24);
         }
 
         *,
@@ -31,98 +82,81 @@
             box-sizing: border-box;
         }
 
-        html,
         body {
             min-height: 100vh;
             margin: 0;
-            font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            color: #f8fafc;
-            background-color: var(--erp-navy-deep);
-            overflow-x: hidden;
-        }
-
-        /* Full-Viewport Institutional ERP Backdrop */
-        .erp-viewport {
-            position: relative;
-            min-height: 100vh;
             display: flex;
             flex-direction: column;
-            background:
-                radial-gradient(circle at 12% 24%, rgba(37, 99, 235, 0.34), transparent 44%),
-                radial-gradient(circle at 88% 78%, rgba(224, 184, 92, 0.24), transparent 42%),
-                radial-gradient(circle at 50% 48%, rgba(22, 58, 112, 0.55), transparent 62%),
-                linear-gradient(140deg, #050e1f 0%, #0a1d3d 48%, #07152e 100%);
-        }
-
-        .erp-viewport::before {
-            content: "";
-            position: fixed;
-            inset: 0;
+            font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+            font-size: 0.9375rem;
+            color: var(--ink);
+            background-color: var(--bg-page);
             background-image:
-                linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-            background-size: 46px 46px;
-            pointer-events: none;
-            z-index: 0;
+                linear-gradient(rgba(20, 52, 107, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(20, 52, 107, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            -webkit-font-smoothing: antialiased;
+            transition: background-color 0.2s ease, color 0.2s ease;
         }
 
-        .ambient-orb {
-            position: fixed;
-            border-radius: 50%;
-            filter: blur(80px);
-            pointer-events: none;
-            z-index: 0;
-            opacity: 0.52;
+        [data-bs-theme="dark"] body {
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
         }
 
-        .orb-1 {
-            width: 360px;
-            height: 360px;
-            background: radial-gradient(circle, #2563eb 0%, transparent 70%);
-            top: 34%;
-            left: 24%;
-        }
-
-        .orb-2 {
-            width: 320px;
-            height: 320px;
-            background: radial-gradient(circle, #d4a441 0%, transparent 70%);
-            bottom: 8%;
-            right: 22%;
-            opacity: 0.40;
-        }
-
-        /* Official Top Institutional Masthead */
+        /* Official College Masthead */
         .erp-masthead {
+            background: linear-gradient(180deg, var(--masthead-bg) 0%, var(--masthead-deep) 100%);
+            border-bottom: 2px solid var(--gold);
+            color: #f8fafc;
             position: relative;
-            z-index: 2;
-            flex-shrink: 0;
-            background: rgba(5, 14, 31, 0.76);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-            border-bottom: 1px solid rgba(224, 184, 92, 0.35);
-            box-shadow: 0 10px 32px rgba(0, 0, 0, 0.32);
         }
 
         .masthead-inner {
-            max-width: 1220px;
+            max-width: 1200px;
             margin: 0 auto;
-            padding: 12px 24px;
+            padding: 14px 20px;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 18px;
+            gap: 16px;
+            position: relative;
+        }
+
+        .masthead-theme-btn {
+            position: absolute;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 36px;
+            height: 36px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.08);
+            color: #e2e8f0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .masthead-theme-btn:hover {
+            background: rgba(255, 255, 255, 0.16);
+            border-color: rgba(255, 255, 255, 0.35);
+            color: #ffffff;
         }
 
         .college-crest-wrap {
             flex-shrink: 0;
-            width: 74px;
-            height: 74px;
+            width: 66px;
+            height: 66px;
             border-radius: 50%;
-            background: rgba(255, 255, 255, 0.96);
-            padding: 5px;
-            border: 2px solid var(--erp-gold);
-            box-shadow: 0 0 0 4px rgba(224, 184, 92, 0.16), 0 8px 20px rgba(0, 0, 0, 0.35);
+            background: #ffffff;
+            padding: 4px;
+            border: 2px solid var(--gold);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -136,33 +170,35 @@
         }
 
         .college-crest-fallback {
-            color: var(--erp-navy-mid);
-            font-size: 2rem;
+            color: #0c1f3f;
+            font-size: 1.8rem;
+            display: none;
         }
 
         .college-meta {
             text-align: center;
+            padding-right: 40px;
+            padding-left: 40px;
         }
 
         .college-name {
             font-family: "Playfair Display", Georgia, serif;
             font-weight: 700;
-            font-size: clamp(1.12rem, 2.2vw, 1.58rem);
-            letter-spacing: 0.7px;
+            font-size: clamp(1.08rem, 2vw, 1.48rem);
+            letter-spacing: 0.4px;
             color: #ffffff;
             margin: 0 0 3px;
-            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
         }
 
         .college-accreditation {
-            font-size: 0.75rem;
+            font-size: 0.74rem;
             line-height: 1.45;
-            color: rgba(226, 232, 240, 0.88);
+            color: rgba(226, 232, 240, 0.86);
             margin: 0;
         }
 
         .college-accreditation strong {
-            color: #fde68a;
+            color: var(--gold-soft);
             font-weight: 600;
         }
 
@@ -178,59 +214,74 @@
         .nirf-badge {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            padding: 3px 12px;
+            gap: 5px;
+            padding: 2px 10px;
             border-radius: 999px;
-            font-size: 0.72rem;
+            font-size: 0.7rem;
             font-weight: 700;
-            letter-spacing: 0.25px;
             color: #1c1302;
             background: linear-gradient(135deg, #f3d27a 0%, #d4a441 100%);
-            box-shadow: 0 4px 12px rgba(212, 164, 65, 0.32);
         }
 
         .campus-location {
-            font-size: 0.75rem;
-            font-weight: 500;
-            color: rgba(226, 232, 240, 0.9);
+            font-size: 0.74rem;
+            color: rgba(226, 232, 240, 0.88);
             display: inline-flex;
             align-items: center;
-            gap: 5px;
+            gap: 4px;
         }
 
-        /* Center Stage */
+        /* Main Centered Login Card */
         .erp-main {
-            position: relative;
-            z-index: 2;
             flex: 1 0 auto;
-            width: 100%;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            padding: 22px 18px 24px;
-            gap: 18px;
+            padding: 28px 16px 36px;
         }
 
-        /* Department Logo & Title Directly Above the Glass Square */
-        .dept-header-block {
-            text-align: center;
+        .login-card {
             width: 100%;
-            max-width: 560px;
+            max-width: 460px;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-card);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .login-card-accent {
+            height: 4px;
+            background: linear-gradient(90deg, #14346b 0%, #d4a441 100%);
+            transition: background 0.25s ease;
+        }
+
+        .login-card.faculty-mode .login-card-accent {
+            background: linear-gradient(90deg, #1d4ed8 0%, #38bdf8 100%);
+        }
+
+        .dept-banner {
+            padding: 18px 24px;
+            background-color: var(--bg-subtle);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 14px;
         }
 
         .dept-logo-ring {
-            width: 64px;
-            height: 64px;
-            margin: 0 auto 9px;
-            border-radius: 16px;
-            background: rgba(255, 255, 255, 0.96);
-            padding: 6px;
-            border: 1.5px solid rgba(224, 184, 92, 0.75);
-            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32), 0 0 0 5px rgba(255, 255, 255, 0.07);
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: #ffffff;
+            padding: 5px;
+            border: 1px solid var(--border-strong);
             display: flex;
             align-items: center;
             justify-content: center;
+            flex-shrink: 0;
         }
 
         .dept-logo-img {
@@ -240,85 +291,41 @@
         }
 
         .dept-logo-fallback {
-            color: var(--erp-navy-mid);
-            font-size: 1.7rem;
+            color: #14346b;
+            font-size: 1.4rem;
+            display: none;
         }
 
         .dept-title {
-            font-size: clamp(0.92rem, 1.45vw, 1.1rem);
+            font-size: 0.84rem;
             font-weight: 700;
-            letter-spacing: 1.3px;
+            letter-spacing: 0.035em;
             text-transform: uppercase;
-            color: #ffffff;
-            margin: 0 0 4px;
+            color: var(--heading);
+            margin: 0;
+            line-height: 1.3;
         }
 
-        .dept-erp-tag {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.75rem;
-            font-weight: 500;
-            letter-spacing: 0.5px;
-            color: rgba(226, 232, 240, 0.8);
+        .dept-subtitle {
+            font-size: 0.77rem;
+            color: var(--muted);
+            margin-top: 2px;
         }
 
-        .dept-erp-tag::before,
-        .dept-erp-tag::after {
-            content: "";
-            width: 24px;
-            height: 1px;
-            background: linear-gradient(90deg, transparent, var(--erp-gold), transparent);
+        .login-body {
+            padding: 22px 24px 20px;
         }
 
-        /* Single Frosted Glass Login Square */
-        .glass-login-square {
-            width: 100%;
-            max-width: 430px;
-            padding: 26px 28px 24px;
-            border-radius: 22px;
-            background: linear-gradient(145deg,
-                    rgba(255, 255, 255, 0.14) 0%,
-                    rgba(255, 255, 255, 0.06) 100%);
-            backdrop-filter: blur(24px) saturate(165%);
-            -webkit-backdrop-filter: blur(24px) saturate(165%);
-            border: 1px solid var(--glass-border);
-            border-top: 1.5px solid var(--glass-border-top);
-            border-left: 1.5px solid rgba(255, 255, 255, 0.28);
-            box-shadow:
-                0 28px 65px rgba(0, 0, 0, 0.50),
-                inset 0 1px 0 rgba(255, 255, 255, 0.25),
-                inset 0 -1px 0 rgba(255, 255, 255, 0.06);
-            position: relative;
-        }
-
-        .glass-login-square::before {
-            content: "";
-            position: absolute;
-            top: 0;
-            left: 18%;
-            right: 18%;
-            height: 2px;
-            background: linear-gradient(90deg, transparent, var(--erp-gold), transparent);
-            opacity: 0.9;
-            transition: background 0.3s ease;
-        }
-
-        .glass-login-square.faculty-mode::before {
-            background: linear-gradient(90deg, transparent, var(--erp-faculty-accent), transparent);
-        }
-
-        /* Sliding Scroll Toggle: HOD | Faculty */
+        /* Segmented Sliding Role Toggle */
         .role-toggle-track {
             position: relative;
             display: grid;
             grid-template-columns: 1fr 1fr;
             padding: 4px;
             margin-bottom: 20px;
-            border-radius: 14px;
-            background: rgba(6, 17, 36, 0.54);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.34);
+            border-radius: 12px;
+            background-color: var(--bg-subtle);
+            border: 1px solid var(--border);
         }
 
         .role-toggle-slider {
@@ -327,18 +334,17 @@
             left: 4px;
             width: calc(50% - 4px);
             height: calc(100% - 8px);
-            border-radius: 10px;
-            background: linear-gradient(135deg, #f3d27a 0%, #dca83c 100%);
-            box-shadow: 0 4px 14px rgba(220, 168, 60, 0.36);
-            transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), background 0.32s ease, box-shadow 0.32s ease;
+            border-radius: 9px;
+            background-color: var(--navy);
+            box-shadow: 0 2px 8px rgba(20, 52, 107, 0.24);
+            transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
             z-index: 0;
             pointer-events: none;
         }
 
         .role-toggle-track.faculty-active .role-toggle-slider {
             transform: translateX(100%);
-            background: linear-gradient(135deg, #60a5fa 0%, #2563eb 100%);
-            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.44);
+            background-color: var(--faculty-accent);
         }
 
         .role-toggle-btn {
@@ -348,78 +354,76 @@
             border: none;
             background: transparent;
             padding: 9px 12px;
-            border-radius: 10px;
-            font-size: 0.82rem;
-            font-weight: 700;
-            letter-spacing: 0.45px;
-            color: rgba(226, 232, 240, 0.74);
+            border-radius: 9px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: var(--muted);
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             gap: 7px;
-            transition: color 0.25s ease;
+            transition: color 0.2s ease;
         }
 
         .role-toggle-btn:hover {
-            color: #ffffff;
+            color: var(--ink);
         }
 
         .role-toggle-btn.active {
-            color: #0b1629;
-        }
-
-        .role-toggle-track.faculty-active .role-toggle-btn.active {
             color: #ffffff;
         }
 
-        .login-card-head {
+        .form-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 10px;
-            padding-bottom: 14px;
             margin-bottom: 18px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.14);
         }
 
-        .login-card-title {
-            font-size: 1.06rem;
+        .form-head-title {
+            font-size: 1.12rem;
             font-weight: 700;
-            color: #ffffff;
+            color: var(--heading);
             margin: 0;
+            letter-spacing: -0.015em;
         }
 
-        .login-card-sub {
-            font-size: 0.74rem;
-            color: rgba(203, 213, 225, 0.8);
+        .form-head-sub {
+            font-size: 0.8rem;
+            color: var(--muted);
             margin-top: 2px;
         }
 
-        .erp-status-chip {
+        .status-chip {
             flex-shrink: 0;
-            font-size: 0.69rem;
+            font-size: 0.72rem;
             font-weight: 600;
-            letter-spacing: 0.4px;
             padding: 4px 10px;
             border-radius: 999px;
-            background: rgba(16, 185, 129, 0.16);
-            color: #6ee7b7;
-            border: 1px solid rgba(110, 231, 183, 0.30);
+            background-color: rgba(16, 185, 129, 0.12);
+            color: #059669;
+            border: 1px solid rgba(16, 185, 129, 0.25);
             display: inline-flex;
             align-items: center;
-            gap: 5px;
+            gap: 6px;
+        }
+
+        [data-bs-theme="dark"] .status-chip {
+            color: #6ee7b7;
+            background-color: rgba(16, 185, 129, 0.18);
+            border-color: rgba(110, 231, 183, 0.28);
         }
 
         .status-dot {
             width: 6px;
             height: 6px;
             border-radius: 50%;
-            background: #34d399;
-            box-shadow: 0 0 8px #34d399;
+            background-color: #10b981;
         }
 
-        /* Overlap-Proof Single-Active Panel Switching */
+        /* Panel Switching */
         .login-panel {
             display: none;
         }
@@ -429,17 +433,17 @@
         }
 
         .login-panel.anim-from-right {
-            animation: slideInRight 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+            animation: slideInRight 0.22s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
         .login-panel.anim-from-left {
-            animation: slideInLeft 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+            animation: slideInLeft 0.22s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
         @keyframes slideInRight {
             from {
                 opacity: 0;
-                transform: translateX(18px);
+                transform: translateX(14px);
             }
 
             to {
@@ -451,7 +455,7 @@
         @keyframes slideInLeft {
             from {
                 opacity: 0;
-                transform: translateX(-18px);
+                transform: translateX(-14px);
             }
 
             to {
@@ -460,199 +464,145 @@
             }
         }
 
-        /* Glass Form Inputs */
+        /* Inputs */
         .erp-label {
             display: block;
-            font-size: 0.75rem;
+            font-size: 0.78rem;
             font-weight: 600;
-            letter-spacing: 0.4px;
-            text-transform: uppercase;
-            color: rgba(226, 232, 240, 0.88);
-            margin-bottom: 7px;
+            color: var(--ink-secondary);
+            margin-bottom: 5px;
         }
 
-        .glass-input-group {
+        .field-wrap {
             display: flex;
             align-items: center;
-            background: rgba(6, 17, 36, 0.48);
-            border: 1px solid rgba(255, 255, 255, 0.20);
-            border-radius: 12px;
-            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
             overflow: hidden;
         }
 
-        .glass-input-group:focus-within {
-            background: rgba(6, 17, 36, 0.68);
-            border-color: var(--erp-gold);
-            box-shadow: 0 0 0 3px rgba(224, 184, 92, 0.20);
+        .field-wrap:focus-within {
+            border-color: #3b82f6;
+            box-shadow: var(--focus-ring);
         }
 
-        .faculty-panel .glass-input-group:focus-within {
-            border-color: var(--erp-faculty-accent);
-            box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.22);
+        .field-icon {
+            padding: 0 12px;
+            color: var(--muted);
+            font-size: 0.96rem;
+            display: inline-flex;
+            align-items: center;
         }
 
-        .glass-input-icon {
-            padding: 0 13px;
-            color: rgba(224, 184, 92, 0.92);
-            font-size: 1rem;
-        }
-
-        .faculty-panel .glass-input-icon {
-            color: rgba(147, 197, 253, 0.94);
-        }
-
-        .glass-input {
+        .field-input {
             flex: 1;
             min-width: 0;
             border: none;
             outline: none;
             background: transparent;
-            color: #ffffff;
-            padding: 12px 10px 12px 0;
-            font-size: 0.93rem;
+            color: var(--ink);
+            padding: 10px 10px 10px 0;
+            font-size: 0.9rem;
             font-weight: 500;
         }
 
-        .glass-input::placeholder {
-            color: rgba(203, 213, 225, 0.50);
-        }
-
-        .glass-input:-webkit-autofill,
-        .glass-input:-webkit-autofill:hover,
-        .glass-input:-webkit-autofill:focus {
-            -webkit-text-fill-color: #ffffff;
-            -webkit-box-shadow: 0 0 0px 1000px #081834 inset;
-            transition: background-color 5000s ease-in-out 0s;
+        .field-input::placeholder {
+            color: var(--muted);
+            opacity: 0.75;
+            font-weight: 400;
         }
 
         .pwd-toggle-btn {
             background: transparent;
             border: none;
-            color: rgba(203, 213, 225, 0.72);
-            padding: 0 14px;
+            color: var(--muted);
+            padding: 0 12px;
             cursor: pointer;
+            display: inline-flex;
+            align-items: center;
             transition: color 0.15s ease;
         }
 
         .pwd-toggle-btn:hover {
-            color: #ffffff;
+            color: var(--ink);
         }
 
-        /* Action Buttons */
-        .btn-erp-submit {
+        /* Submit & Secondary Actions */
+        .btn-portal-submit {
             width: 100%;
             border: none;
-            border-radius: 12px;
-            padding: 12px 18px;
+            border-radius: var(--radius-sm);
+            padding: 11px 18px;
             font-size: 0.92rem;
-            font-weight: 700;
-            letter-spacing: 0.4px;
-            color: #0b1629;
-            background: linear-gradient(135deg, #f3d27a 0%, #dca83c 100%);
-            box-shadow: 0 10px 24px rgba(220, 168, 60, 0.30);
-            transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
-        }
-
-        .btn-erp-submit:hover {
-            filter: brightness(1.06);
-            transform: translateY(-1px);
-            box-shadow: 0 14px 30px rgba(220, 168, 60, 0.42);
-        }
-
-        .btn-erp-submit:active {
-            transform: translateY(0);
-        }
-
-        .btn-erp-faculty {
+            font-weight: 600;
             color: #ffffff;
-            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
-            box-shadow: 0 10px 24px rgba(37, 99, 235, 0.34);
+            background-color: var(--navy);
+            box-shadow: 0 2px 8px rgba(20, 52, 107, 0.22);
+            transition: background-color 0.15s ease, box-shadow 0.15s ease;
         }
 
-        .btn-erp-faculty:hover {
-            box-shadow: 0 14px 30px rgba(37, 99, 235, 0.48);
+        .btn-portal-submit:hover {
+            background-color: var(--navy-hover);
+            box-shadow: 0 6px 16px rgba(20, 52, 107, 0.28);
         }
 
-        /* New Faculty Registration Callout below Enter Button */
-        .faculty-register-cta {
-            margin-top: 14px;
-            text-align: center;
+        .btn-portal-faculty {
+            background-color: var(--faculty-accent);
         }
 
-        .btn-faculty-register-link {
+        .btn-portal-faculty:hover {
+            background-color: var(--faculty-hover);
+        }
+
+        .btn-portal-submit:disabled {
+            opacity: 0.75;
+            cursor: not-allowed;
+        }
+
+        .btn-faculty-register {
             display: inline-flex;
             align-items: center;
             justify-content: center;
             gap: 7px;
             width: 100%;
-            padding: 10px 14px;
-            border-radius: 12px;
-            font-size: 0.83rem;
+            margin-top: 12px;
+            padding: 9px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 0.84rem;
             font-weight: 600;
             text-decoration: none;
-            color: #bfdbfe;
-            background: rgba(59, 130, 246, 0.12);
-            border: 1px solid rgba(147, 197, 253, 0.30);
-            transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+            color: var(--heading);
+            background-color: var(--navy-soft);
+            border: 1px solid var(--navy-border);
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
         }
 
-        .btn-faculty-register-link:hover {
-            background: rgba(59, 130, 246, 0.22);
-            border-color: rgba(147, 197, 253, 0.58);
-            color: #ffffff;
-            transform: translateY(-1px);
+        .btn-faculty-register:hover {
+            background-color: var(--bg-subtle);
+            border-color: var(--faculty-accent);
+            color: var(--faculty-accent);
         }
 
-        /* Flash Alerts */
-        .glass-alert {
-            padding: 10px 13px;
-            border-radius: 10px;
-            font-size: 0.82rem;
-            margin-bottom: 16px;
-            border: 1px solid rgba(255, 255, 255, 0.18);
-        }
-
-        .glass-alert-danger {
-            background: rgba(239, 68, 68, 0.22);
-            border-color: rgba(248, 113, 113, 0.45);
-            color: #fecaca;
-        }
-
-        .glass-alert-warning {
-            background: rgba(245, 158, 11, 0.22);
-            border-color: rgba(251, 191, 36, 0.45);
-            color: #fde68a;
-        }
-
-        .glass-alert-success {
-            background: rgba(16, 185, 129, 0.20);
-            border-color: rgba(52, 211, 153, 0.42);
-            color: #a7f3d0;
-        }
-
-        .card-security-note {
+        .card-foot {
             margin-top: 18px;
             padding-top: 14px;
-            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            border-top: 1px solid var(--border);
             display: flex;
             align-items: center;
             justify-content: space-between;
-            font-size: 0.72rem;
-            color: rgba(203, 213, 225, 0.72);
+            font-size: 0.76rem;
+            color: var(--muted);
         }
 
-        /* Institutional Footer */
         .erp-footer {
-            position: relative;
-            z-index: 2;
-            flex-shrink: 0;
-            padding: 11px 20px;
+            padding: 12px 20px;
             text-align: center;
-            font-size: 0.74rem;
-            color: rgba(203, 213, 225, 0.65);
-            border-top: 1px solid rgba(255, 255, 255, 0.08);
-            background: rgba(5, 14, 31, 0.58);
+            font-size: 0.76rem;
+            color: var(--muted);
+            border-top: 1px solid var(--border);
+            background-color: var(--bg-card);
         }
 
         @media (max-width: 767.98px) {
@@ -662,108 +612,125 @@
                 padding: 14px 16px;
             }
 
-            .college-crest-wrap {
-                width: 62px;
-                height: 62px;
+            .masthead-theme-btn {
+                top: 14px;
+                right: 14px;
+                transform: none;
             }
 
-            .glass-login-square {
-                padding: 22px 20px 20px;
+            .college-crest-wrap {
+                width: 56px;
+                height: 56px;
+            }
+
+            .college-meta {
+                padding: 0;
+            }
+
+            .dept-banner,
+            .login-body {
+                padding-left: 18px;
+                padding-right: 18px;
             }
         }
     </style>
 </head>
 
 <body>
-    <div class="erp-viewport">
-        <div class="ambient-orb orb-1"></div>
-        <div class="ambient-orb orb-2"></div>
+    <!-- Official College Masthead -->
+    <header class="erp-masthead">
+        <div class="masthead-inner">
+            <div class="college-crest-wrap">
+                <img src="{{ url_for('static', filename='images/college_logo.png') }}" alt="St. Joseph's College Crest"
+                    class="college-crest-img"
+                    onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
+                <span class="college-crest-fallback" aria-hidden="true">
+                    <i class="bi bi-mortarboard-fill"></i>
+                </span>
+            </div>
 
-        <!-- Official Top College Masthead -->
-        <header class="erp-masthead">
-            <div class="masthead-inner">
-                <div class="college-crest-wrap">
-                    <img src="{{ url_for('static', filename='images/college_logo.png') }}"
-                        alt="St. Joseph's College Crest" class="college-crest-img"
-                        onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
-                    <span class="college-crest-fallback" style="display: none;">
-                        <i class="bi bi-mortarboard-fill"></i>
+            <div class="college-meta">
+                <h1 class="college-name">ST. JOSEPH&rsquo;S COLLEGE (AUTONOMOUS)</h1>
+                <p class="college-accreditation">
+                    Accredited at <strong>A++ Grade (Cycle IV)</strong> by NAAC &middot; Special Heritage Status Awarded
+                    by UGC<br class="d-none d-md-inline">
+                    College with Potential for Excellence by UGC &middot; DBT &ndash; STAR &amp; DST &ndash; FIST
+                    Sponsored College
+                </p>
+                <div class="college-substrip">
+                    <span class="nirf-badge">
+                        <i class="bi bi-trophy-fill"></i>25th Rank in NIRF 2025
+                    </span>
+                    <span class="campus-location">
+                        <i class="bi bi-geo-alt-fill text-warning"></i>
+                        Tiruchirappalli &ndash; 620 002, Tamil Nadu, India
                     </span>
                 </div>
-
-                <div class="college-meta">
-                    <h1 class="college-name">ST. JOSEPH&rsquo;S COLLEGE (AUTONOMOUS)</h1>
-                    <p class="college-accreditation">
-                        Accredited at <strong>A++ Grade (Cycle IV)</strong> by NAAC, Special Heritage Status Awarded by
-                        UGC<br class="d-none d-md-inline">
-                        College with Potential for Excellence by UGC, DBT &ndash; STAR &amp; DST &ndash; FIST Sponsored
-                        College
-                    </p>
-                    <div class="college-substrip">
-                        <span class="nirf-badge">
-                            <i class="bi bi-trophy-fill"></i> 25th Rank in NIRF 2025
-                        </span>
-                        <span class="campus-location">
-                            <i class="bi bi-geo-alt-fill" style="color: var(--erp-gold);"></i>
-                            Tiruchirappalli &ndash; 620 002, Tamil Nadu, India
-                        </span>
-                    </div>
-                </div>
             </div>
-        </header>
 
-        <!-- Main Centered ERP Login Section -->
-        <main class="erp-main">
-            <!-- Department Logo & Title Directly Above the Glass Square -->
-            <div class="dept-header-block">
+            <button type="button" class="masthead-theme-btn js-theme-toggle" title="Switch color theme"
+                aria-label="Switch color theme">
+                <i class="bi bi-moon-stars-fill js-theme-icon"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Centered Portal Sign-In Card -->
+    <main class="erp-main">
+        <section class="login-card" id="glassLoginCard" aria-label="Portal Sign In"
+            data-initial-role="{{ request.form.get('login_role') or request.args.get('role', 'hod') }}">
+            <div class="login-card-accent" aria-hidden="true"></div>
+
+            <!-- Department Identity Strip -->
+            <div class="dept-banner">
                 <div class="dept-logo-ring">
                     <img src="{{ url_for('static', filename='images/dept_logo.png') }}"
                         alt="Department of Commerce Computer Applications Logo" class="dept-logo-img"
                         onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
-                    <span class="dept-logo-fallback" style="display: none;">
+                    <span class="dept-logo-fallback" aria-hidden="true">
                         <i class="bi bi-pc-display-horizontal"></i>
                     </span>
                 </div>
-                <h2 class="dept-title">DEPARTMENT OF COMMERCE COMPUTER APPLICATIONS</h2>
-                <div class="dept-erp-tag">Academic Timetable &amp; Faculty ERP Portal</div>
+                <div>
+                    <h2 class="dept-title">Department of Commerce (Computer Applications)</h2>
+                    <div class="dept-subtitle">Academic Timetable &amp; Faculty Operations Portal</div>
+                </div>
             </div>
 
-            <!-- Frosted Glass Login Square -->
-            <section class="glass-login-square" id="glassLoginCard" aria-label="Portal Sign In"
-                data-initial-role="{{ request.form.get('login_role') or request.args.get('role', 'hod') }}">
-
-                <!-- Sliding Scroll Toggle: HOD | Faculty -->
+            <div class="login-body">
+                <!-- Segmented Role Switcher: HOD | Faculty -->
                 <div class="role-toggle-track" id="roleToggleTrack" role="tablist" aria-label="Select Portal Role">
                     <div class="role-toggle-slider" aria-hidden="true"></div>
                     <button type="button" class="role-toggle-btn active" id="tabBtnHod" role="tab" aria-selected="true"
                         aria-controls="panelHod" onclick="switchLoginRole('hod')">
-                        <i class="bi bi-person-workspace"></i> HOD
+                        <i class="bi bi-person-workspace"></i>HOD
                     </button>
                     <button type="button" class="role-toggle-btn" id="tabBtnFaculty" role="tab" aria-selected="false"
                         aria-controls="panelFaculty" onclick="switchLoginRole('faculty')">
-                        <i class="bi bi-mortarboard-fill"></i> Faculty
+                        <i class="bi bi-mortarboard-fill"></i>Faculty
                     </button>
                 </div>
 
-                <div class="login-card-head">
+                <div class="form-head">
                     <div>
-                        <h3 class="login-card-title" id="loginCardTitle">HOD Sign In</h3>
-                        <div class="login-card-sub" id="loginCardSub">Shift II &middot; Timetable Administration</div>
+                        <h3 class="form-head-title" id="loginCardTitle">HOD Sign In</h3>
+                        <div class="form-head-sub" id="loginCardSub">Shift II &middot; Timetable Administration</div>
                     </div>
-                    <span class="erp-status-chip">
-                        <span class="status-dot"></span> ERP Live
+                    <span class="status-chip">
+                        <span class="status-dot"></span>Portal Active
                     </span>
                 </div>
 
                 {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
                 {% for category, message in messages %}
-                {% set alert_cls = 'danger' if category in ['danger', 'error'] else ('warning' if category == 'warning'
+                {% set alert_cat = 'danger' if category in ['danger', 'error'] else ('warning' if category == 'warning'
                 else 'success') %}
-                {% set icon_cls = 'exclamation-octagon-fill' if category in ['danger', 'error'] else 'info-circle-fill'
-                %}
-                <div class="glass-alert glass-alert-{{ alert_cls }}">
-                    <i class="bi bi-{{ icon_cls }} me-1"></i>{{ message }}
+                <div class="alert alert-{{ alert_cat }} d-flex align-items-center gap-2 py-2 px-3 small mb-3 border-0"
+                    role="alert">
+                    <i
+                        class="bi bi-{% if alert_cat == 'danger' %}exclamation-octagon-fill{% elif alert_cat == 'warning' %}exclamation-triangle-fill{% else %}check-circle-fill{% endif %} flex-shrink-0"></i>
+                    <div>{{ message }}</div>
                 </div>
                 {% endfor %}
                 {% endif %}
@@ -771,33 +738,35 @@
 
                 <!-- Panel 1: HOD Login -->
                 <div class="login-panel hod-panel is-active" id="panelHod" role="tabpanel" aria-labelledby="tabBtnHod">
-                    <form method="POST" autocomplete="on">
+                    <form method="POST" autocomplete="on" class="js-login-form">
                         <input type="hidden" name="login_role" value="hod">
+
                         <div class="mb-3">
                             <label for="hodUsername" class="erp-label">HOD ID / Username</label>
-                            <div class="glass-input-group">
-                                <span class="glass-input-icon"><i class="bi bi-person-badge-fill"></i></span>
-                                <input type="text" id="hodUsername" name="username" class="glass-input"
-                                    placeholder="Enter HOD faculty ID" required autofocus>
+                            <div class="field-wrap">
+                                <span class="field-icon"><i class="bi bi-person-badge"></i></span>
+                                <input type="text" id="hodUsername" name="username" class="field-input"
+                                    placeholder="Enter HOD ID or username" autocomplete="username" required autofocus>
                             </div>
                         </div>
 
                         <div class="mb-4">
                             <label for="hodPassword" class="erp-label">Password</label>
-                            <div class="glass-input-group">
-                                <span class="glass-input-icon"><i class="bi bi-shield-lock-fill"></i></span>
-                                <input type="password" id="hodPassword" name="password" class="glass-input"
-                                    placeholder="Enter HOD password" required>
+                            <div class="field-wrap">
+                                <span class="field-icon"><i class="bi bi-shield-lock"></i></span>
+                                <input type="password" id="hodPassword" name="password" class="field-input"
+                                    placeholder="Enter HOD password" autocomplete="current-password" required>
                                 <button type="button" class="pwd-toggle-btn"
-                                    onclick="toggleErpPassword('hodPassword', 'hodPwdIcon')" tabindex="-1"
+                                    onclick="toggleErpPassword('hodPassword', 'hodPwdIcon')"
                                     aria-label="Show or hide HOD password">
                                     <i class="bi bi-eye" id="hodPwdIcon"></i>
                                 </button>
                             </div>
                         </div>
 
-                        <button type="submit" class="btn-erp-submit">
-                            <i class="bi bi-calendar3-week-fill me-1"></i> Enter Timetable Portal
+                        <button type="submit" class="btn-portal-submit"
+                            data-loading-label="Signing in to Timetable Portal...">
+                            <i class="bi bi-calendar3-week-fill me-1"></i>Enter Timetable Portal
                         </button>
                     </form>
                 </div>
@@ -805,57 +774,56 @@
                 <!-- Panel 2: Faculty Login -->
                 <div class="login-panel faculty-panel" id="panelFaculty" role="tabpanel"
                     aria-labelledby="tabBtnFaculty">
-                    <form method="POST" autocomplete="on">
+                    <form method="POST" autocomplete="on" class="js-login-form">
                         <input type="hidden" name="login_role" value="faculty">
+
                         <div class="mb-3">
                             <label for="facultyUsername" class="erp-label">Faculty ID / Initials</label>
-                            <div class="glass-input-group">
-                                <span class="glass-input-icon"><i class="bi bi-person-vcard-fill"></i></span>
-                                <input type="text" id="facultyUsername" name="username" class="glass-input"
-                                    placeholder="Enter Faculty ID / INITIALS" required>
+                            <div class="field-wrap">
+                                <span class="field-icon"><i class="bi bi-person-vcard"></i></span>
+                                <input type="text" id="facultyUsername" name="username" class="field-input"
+                                    placeholder="Enter faculty ID or initials" autocomplete="username" required>
                             </div>
                         </div>
 
                         <div class="mb-4">
                             <label for="facultyPassword" class="erp-label">Password</label>
-                            <div class="glass-input-group">
-                                <span class="glass-input-icon"><i class="bi bi-key-fill"></i></span>
-                                <input type="password" id="facultyPassword" name="password" class="glass-input"
-                                    placeholder="Enter Faculty Password" required>
+                            <div class="field-wrap">
+                                <span class="field-icon"><i class="bi bi-key"></i></span>
+                                <input type="password" id="facultyPassword" name="password" class="field-input"
+                                    placeholder="Enter faculty password" autocomplete="current-password" required>
                                 <button type="button" class="pwd-toggle-btn"
-                                    onclick="toggleErpPassword('facultyPassword', 'facultyPwdIcon')" tabindex="-1"
+                                    onclick="toggleErpPassword('facultyPassword', 'facultyPwdIcon')"
                                     aria-label="Show or hide faculty password">
                                     <i class="bi bi-eye" id="facultyPwdIcon"></i>
                                 </button>
                             </div>
                         </div>
 
-                        <button type="submit" class="btn-erp-submit btn-erp-faculty">
-                            <i class="bi bi-box-arrow-in-right me-1"></i> Enter Faculty Portal
+                        <button type="submit" class="btn-portal-submit btn-portal-faculty"
+                            data-loading-label="Signing in to Faculty Portal...">
+                            <i class="bi bi-box-arrow-in-right me-1"></i>Enter Faculty Portal
                         </button>
                     </form>
 
-                    <!-- New Faculty Registration Redirect -->
-                    <div class="faculty-register-cta">
-                        <a href="{{ url_for('faculty_register') }}" class="btn-faculty-register-link">
-                            <i class="bi bi-person-plus-fill"></i> New Faculty Registration
-                        </a>
-                    </div>
+                    <a href="{{ url_for('faculty_register') }}" class="btn-faculty-register">
+                        <i class="bi bi-person-plus-fill"></i>New Faculty Registration
+                    </a>
                 </div>
 
-                <div class="card-security-note">
-                    <span><i class="bi bi-lock-fill me-1" style="color: var(--erp-gold);"></i>Protected Session</span>
+                <div class="card-foot">
+                    <span><i class="bi bi-lock-fill text-primary me-1"></i>Protected Session</span>
                     <span>Academic Year 2026&ndash;27</span>
                 </div>
-            </section>
-        </main>
+            </div>
+        </section>
+    </main>
 
-        <!-- Minimal Institutional Footer -->
-        <footer class="erp-footer">
-            &copy; St. Joseph&rsquo;s College (Autonomous), Tiruchirappalli &middot; Department of Commerce Computer
-            Applications
-        </footer>
-    </div>
+    <!-- Institutional Footer -->
+    <footer class="erp-footer">
+        &copy; St. Joseph&rsquo;s College (Autonomous), Tiruchirappalli &middot; Department of Commerce (Computer
+        Applications)
+    </footer>
 
     <script>
         function switchLoginRole(role, animate = true) {
@@ -904,12 +872,62 @@
             icon.className = hidden ? "bi bi-eye-slash" : "bi bi-eye";
         }
 
+        // Sync Light / Dark theme with the rest of the portal
+        (function () {
+            function syncIcons(theme) {
+                const isDark = theme === "dark";
+                document.querySelectorAll(".js-theme-toggle").forEach(function (btn) {
+                    btn.setAttribute("title", isDark ? "Switch to light mode" : "Switch to dark mode");
+                    btn.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+                    const icon = btn.querySelector(".js-theme-icon");
+                    if (icon) {
+                        icon.className = isDark
+                            ? "bi bi-sun-fill js-theme-icon text-warning"
+                            : "bi bi-moon-stars-fill js-theme-icon";
+                    }
+                });
+            }
+
+            syncIcons(document.documentElement.getAttribute("data-bs-theme") || "light");
+
+            document.querySelectorAll(".js-theme-toggle").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    const active = document.documentElement.getAttribute("data-bs-theme") === "dark" ? "dark" : "light";
+                    const next = active === "dark" ? "light" : "dark";
+                    document.documentElement.setAttribute("data-bs-theme", next);
+                    try {
+                        localStorage.setItem("sjc_cca_theme", next);
+                    } catch (e) { }
+                    syncIcons(next);
+                });
+            });
+        })();
+
         document.addEventListener("DOMContentLoaded", () => {
             const card = document.getElementById("glassLoginCard");
             const initialRole = card ? card.dataset.initialRole : "hod";
             if (initialRole === "faculty") {
                 switchLoginRole("faculty", false);
             }
+
+            document.querySelectorAll(".js-login-form").forEach(form => {
+                form.addEventListener("submit", function () {
+                    const btn = form.querySelector('button[type="submit"]');
+                    if (!btn || btn.disabled) return;
+                    btn.dataset.originalHtml = btn.innerHTML;
+                    btn.disabled = true;
+                    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>${btn.dataset.loadingLabel || "Signing in..."}`;
+                });
+            });
+        });
+
+        window.addEventListener("pageshow", () => {
+            document.querySelectorAll('.js-login-form button[type="submit"]').forEach(btn => {
+                if (btn.disabled && btn.dataset.originalHtml) {
+                    btn.disabled = false;
+                    btn.innerHTML = btn.dataset.originalHtml;
+                }
+            });
         });
     </script>
 </body>
