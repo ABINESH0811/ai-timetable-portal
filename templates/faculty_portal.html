@@ -67,7 +67,7 @@
     </div>
 </div>
 
-<!-- Row 1: Day Timetable Spotlight + Full 6-Day Cycle Schedule -->
+<!-- Row 1: Clean Published Timetable (Day Spotlight + Full 6x5 Cycle Matrix) -->
 <div class="card-soft p-4 mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
@@ -75,8 +75,7 @@
                 <i class="bi bi-calendar2-week text-primary me-2"></i>My Timetable (Day Order {{ selected_day }}
                 Highlighted)
             </h5>
-            <div class="small text-muted">Select a Day Order to inspect today&rsquo;s 5-hour schedule and approved
-                changes.</div>
+            <div class="small text-muted">Select a Day Order to inspect your regular 5-hour published schedule.</div>
         </div>
 
         <div class="btn-group btn-group-sm" role="group" aria-label="Select Day Order">
@@ -89,55 +88,34 @@
         </div>
     </div>
 
-    <!-- Approved Schedule Override Legend -->
-    <div class="d-flex flex-wrap gap-2 mb-3 small">
-        <span class="badge bg-info text-dark rounded-pill px-2">Swapped In</span>
-        <span class="badge bg-warning text-dark rounded-pill px-2">Swapped Out</span>
-        <span class="badge bg-success text-white rounded-pill px-2">Substitution Duty</span>
-        <span class="badge bg-secondary text-white rounded-pill px-2">Covered by Substitute</span>
-        <span class="badge bg-danger text-white rounded-pill px-2">Approved Permission / Leave</span>
-    </div>
-
-    <!-- Selected Day 5-Hour Cards -->
+    <!-- Selected Day 5-Hour Cards (Regular Schedule Only) -->
     <div class="row g-2 mb-4">
         {% for h in hours %}
         {% set slot = grid[selected_day][h] %}
-        {% set ov_list = overrides[selected_day][h] if overrides is defined and overrides else [] %}
-        {% set top_ov = ov_list[0] if ov_list else None %}
         <div class="col-md">
             <div
-                class="p-3 rounded-3 border h-100 {% if top_ov %}{{ top_ov.card_cls }}{% elif slot %}bg-primary-subtle border-primary-subtle{% else %}bg-light{% endif %}">
+                class="p-3 rounded-3 border h-100 {% if slot %}bg-primary-subtle border-primary-subtle{% else %}bg-light{% endif %}">
                 <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span
-                        class="badge {% if top_ov %}{{ top_ov.badge_cls }}{% elif slot %}bg-primary{% else %}bg-secondary{% endif %} rounded-pill">Hour
-                        {{ h }}</span>
+                    <span class="badge {% if slot %}bg-primary{% else %}bg-secondary{% endif %} rounded-pill">
+                        Hour {{ h }}
+                    </span>
                     {% if slot and slot.room %}
                     <span class="small text-muted">{{ slot.room }}</span>
                     {% endif %}
                 </div>
 
                 {% if slot %}
-                <div
-                    class="fw-bold text-dark mt-2 {% if top_ov and top_ov.kind in ('exchange_out', 'sub_out', 'leave') %}text-decoration-line-through opacity-75{% endif %}">
-                    {{ slot.section or 'Assigned Class' }}
-                </div>
+                <div class="fw-bold text-dark mt-2">{{ slot.section or 'Assigned Class' }}</div>
                 <div class="small text-muted">{{ slot.subject or 'Scheduled Hour' }}</div>
-                {% elif not top_ov %}
+                {% else %}
                 <div class="small text-muted mt-2">Free Hour</div>
                 {% endif %}
-
-                {% for ov in ov_list %}
-                <div class="mt-2 pt-2 border-top border-dark-subtle">
-                    <span class="badge {{ ov.badge_cls }} d-inline-block mb-1">{{ ov.badge }}</span>
-                    <div class="text-dark" style="font-size: 0.74rem;">{{ ov.detail }}</div>
-                </div>
-                {% endfor %}
             </div>
         </div>
         {% endfor %}
     </div>
 
-    <!-- Full 6x5 Cycle Matrix -->
+    <!-- Full 6x5 Cycle Matrix (Regular Schedule Only) -->
     <div class="table-responsive">
         <table class="table table-bordered table-sm align-middle text-center mb-0">
             <thead class="table-light">
@@ -154,25 +132,13 @@
                     <td class="fw-bold">Day {{ d }}</td>
                     {% for h in hours %}
                     {% set cell = grid[d][h] %}
-                    {% set ov_list = overrides[d][h] if overrides is defined and overrides else [] %}
-                    {% set top_ov = ov_list[0] if ov_list else None %}
-                    <td class="{% if top_ov %}{{ top_ov.card_cls }}{% endif %}">
+                    <td>
                         {% if cell %}
-                        <div
-                            class="fw-semibold small {% if top_ov and top_ov.kind in ('exchange_out', 'sub_out', 'leave') %}text-decoration-line-through opacity-75{% endif %}">
-                            {{ cell.section }}
-                        </div>
+                        <div class="fw-semibold small">{{ cell.section }}</div>
                         <div class="text-muted" style="font-size: 0.74rem;">{{ cell.subject }}</div>
-                        {% elif not top_ov %}
+                        {% else %}
                         <span class="text-muted small">&mdash;</span>
                         {% endif %}
-
-                        {% for ov in ov_list %}
-                        <div class="mt-1">
-                            <span class="badge {{ ov.badge_cls }}" style="font-size: 0.68rem;">{{ ov.badge }}</span>
-                            <div class="text-muted" style="font-size: 0.68rem;">{{ ov.detail }}</div>
-                        </div>
-                        {% endfor %}
                     </td>
                     {% endfor %}
                 </tr>
@@ -182,7 +148,204 @@
     </div>
 </div>
 
-<!-- Row 2: 3-Tab Request Submission Desk -->
+<!-- Row 2: Separate Approved Schedule Labels (Mutual Exchange | Substitution | Leave / Permission) -->
+{% set approved_exchanges = namespace(items=[]) %}
+{% set approved_subs = namespace(items=[]) %}
+{% set approved_leaves = namespace(items=[]) %}
+
+{% for r in my_requests %}
+{% if r.status == 'approved' %}
+{% if r.request_type == 'mutual_exchange' %}
+{% set _ = approved_exchanges.items.append({'req': r, 'role': 'requester'}) %}
+{% elif r.request_type == 'substitution' %}
+{% set _ = approved_subs.items.append({'req': r, 'role': 'requester'}) %}
+{% else %}
+{% set _ = approved_leaves.items.append(r) %}
+{% endif %}
+{% endif %}
+{% endfor %}
+
+{% for r in incoming_requests %}
+{% if r.status == 'approved' %}
+{% if r.request_type == 'mutual_exchange' %}
+{% set _ = approved_exchanges.items.append({'req': r, 'role': 'partner'}) %}
+{% elif r.request_type == 'substitution' %}
+{% set _ = approved_subs.items.append({'req': r, 'role': 'partner'}) %}
+{% endif %}
+{% endif %}
+{% endfor %}
+
+<div class="row g-3 mb-4">
+    <!-- Label 1: Approved Mutual Hour Exchanges -->
+    <div class="col-lg-4">
+        <div class="card-soft p-3 h-100 border-top border-4 border-info">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0" style="color: var(--navy);">
+                    <i class="bi bi-arrow-left-right text-info me-2"></i>Mutual Exchange
+                </h6>
+                <span class="badge rounded-pill bg-info-subtle text-info-emphasis px-2">
+                    {{ approved_exchanges.items|length }} Approved
+                </span>
+            </div>
+
+            {% if approved_exchanges.items %}
+            <div class="d-flex flex-column gap-2">
+                {% for item in approved_exchanges.items %}
+                {% set r = item.req %}
+                <div class="p-2 rounded-3 border bg-light-subtle small">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-bold text-dark">{{ r.request_date }}</span>
+                        {% if item.role == 'requester' %}
+                        <span class="badge bg-info text-dark">You Requested</span>
+                        {% else %}
+                        <span class="badge bg-primary-subtle text-primary">Partner Swap</span>
+                        {% endif %}
+                    </div>
+                    {% if item.role == 'requester' %}
+                    <div class="text-dark">
+                        With <strong>{{ r.target_faculty.name if r.target_faculty else '—' }}</strong>
+                        {% if r.target_faculty %}({{ r.target_faculty.initials }}){% endif %}
+                    </div>
+                    <div class="text-muted mt-1">
+                        <span class="badge bg-warning-subtle text-warning-emphasis">Out</span>
+                        Day {{ r.day_order }} {{ r.hour_slot }}
+                        &rarr;
+                        <span class="badge bg-info-subtle text-info-emphasis">In</span>
+                        Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}
+                    </div>
+                    {% else %}
+                    <div class="text-dark">
+                        With <strong>{{ r.requester.name }}</strong> ({{ r.requester.initials }})
+                    </div>
+                    <div class="text-muted mt-1">
+                        <span class="badge bg-warning-subtle text-warning-emphasis">Out</span>
+                        Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}
+                        &rarr;
+                        <span class="badge bg-info-subtle text-info-emphasis">In</span>
+                        Day {{ r.day_order }} {{ r.hour_slot }}
+                    </div>
+                    {% endif %}
+                    {% if r.class_section or r.subject_name %}
+                    <div class="text-muted mt-1">
+                        {{ r.class_section or '' }}{{ (' · ' + r.subject_name) if r.subject_name else '' }}
+                    </div>
+                    {% endif %}
+                    {% if r.hod_remarks %}
+                    <div class="text-muted fst-italic mt-1" style="font-size: 0.74rem;">HOD: {{ r.hod_remarks }}</div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center text-muted small py-4">
+                <i class="bi bi-arrow-left-right fs-4 d-block mb-1 opacity-50"></i>
+                No approved mutual hour exchanges yet.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Label 2: Approved Substitutions -->
+    <div class="col-lg-4">
+        <div class="card-soft p-3 h-100 border-top border-4 border-success">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0" style="color: var(--navy);">
+                    <i class="bi bi-person-plus-fill text-success me-2"></i>Substitution
+                </h6>
+                <span class="badge rounded-pill bg-success-subtle text-success px-2">
+                    {{ approved_subs.items|length }} Approved
+                </span>
+            </div>
+
+            {% if approved_subs.items %}
+            <div class="d-flex flex-column gap-2">
+                {% for item in approved_subs.items %}
+                {% set r = item.req %}
+                <div class="p-2 rounded-3 border bg-light-subtle small">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-bold text-dark">{{ r.request_date }}</span>
+                        {% if item.role == 'partner' %}
+                        <span class="badge bg-success text-white">Substitution Duty</span>
+                        {% else %}
+                        <span class="badge bg-secondary text-white">Covered by Sub</span>
+                        {% endif %}
+                    </div>
+                    <div class="text-dark fw-semibold">
+                        Day {{ r.day_order }} &middot; {{ r.hour_slot }}
+                    </div>
+                    {% if item.role == 'partner' %}
+                    <div class="text-muted">
+                        Covering for <strong>{{ r.requester.name }}</strong> ({{ r.requester.initials }})
+                    </div>
+                    {% else %}
+                    <div class="text-muted">
+                        Substitute: <strong>{{ r.target_faculty.name if r.target_faculty else 'Assigned by HOD'
+                            }}</strong>
+                        {% if r.target_faculty %}({{ r.target_faculty.initials }}){% endif %}
+                    </div>
+                    {% endif %}
+                    {% if r.class_section or r.subject_name %}
+                    <div class="text-muted mt-1">
+                        {{ r.class_section or '' }}{{ (' · ' + r.subject_name) if r.subject_name else '' }}
+                    </div>
+                    {% endif %}
+                    {% if r.hod_remarks %}
+                    <div class="text-muted fst-italic mt-1" style="font-size: 0.74rem;">HOD: {{ r.hod_remarks }}</div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center text-muted small py-4">
+                <i class="bi bi-person-plus fs-4 d-block mb-1 opacity-50"></i>
+                No approved substitutions yet.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Label 3: Approved Leave / Single-Hour Permission -->
+    <div class="col-lg-4">
+        <div class="card-soft p-3 h-100 border-top border-4 border-danger">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0" style="color: var(--navy);">
+                    <i class="bi bi-clock-history text-danger me-2"></i>Leave / Single-Hour Permission
+                </h6>
+                <span class="badge rounded-pill bg-danger-subtle text-danger px-2">
+                    {{ approved_leaves.items|length }} Approved
+                </span>
+            </div>
+
+            {% if approved_leaves.items %}
+            <div class="d-flex flex-column gap-2">
+                {% for r in approved_leaves.items %}
+                <div class="p-2 rounded-3 border bg-light-subtle small">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-bold text-dark">{{ r.request_date }}</span>
+                        <span class="badge bg-danger-subtle text-danger">{{ r.leave_scope or 'Permission / Leave'
+                            }}</span>
+                    </div>
+                    <div class="text-dark fw-semibold">
+                        Day {{ r.day_order or '—' }}{% if r.hour_slot %} &middot; {{ r.hour_slot }}{% endif %}
+                    </div>
+                    <div class="text-muted mt-1">{{ r.reason }}</div>
+                    {% if r.hod_remarks %}
+                    <div class="text-muted fst-italic mt-1" style="font-size: 0.74rem;">HOD: {{ r.hod_remarks }}</div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center text-muted small py-4">
+                <i class="bi bi-clock-history fs-4 d-block mb-1 opacity-50"></i>
+                No approved permissions or leave yet.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Row 3: 3-Tab Request Submission Desk -->
 <div class="card-soft p-4 mb-4" id="facultyReqDesk" data-exchange-url="{{ url_for('api_faculty_exchange_partners') }}"
     data-sub-url="{{ url_for('api_faculty_free_substitutes') }}">
     <div class="mb-3">
@@ -535,8 +698,9 @@
             <tbody>
                 {% for r in incoming_requests %}
                 <tr>
-                    <td class="fw-semibold">{{ r.requester.name }} <span class="badge bg-primary-subtle text-primary">{{
-                            r.requester.initials }}</span></td>
+                    <td class="fw-semibold">{{ r.requester.name }}
+                        <span class="badge bg-primary-subtle text-primary">{{ r.requester.initials }}</span>
+                    </td>
                     <td class="small">{{ r.request_type|replace('_', ' ')|title }}</td>
                     <td class="small text-nowrap">
                         <div class="fw-semibold">{{ r.request_date }}</div>
@@ -565,7 +729,7 @@
 </div>
 {% endif %}
 
-<!-- Row 3: My Request History & Status Tracker -->
+<!-- Row 4: My Request History & Status Tracker -->
 <div class="card-soft p-4">
     <h5 class="fw-bold mb-3" style="color: var(--navy);">
         <i class="bi bi-list-check text-primary me-2"></i>My Submitted Requests &amp; HOD Status
@@ -593,8 +757,9 @@
                         {% elif r.request_type == 'substitution' %}
                         <span class="badge bg-primary-subtle text-primary rounded-pill px-2">Substitution</span>
                         {% else %}
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill px-2">{{
-                            r.leave_scope or 'Permission / Leave' }}</span>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill px-2">
+                            {{ r.leave_scope or 'Permission / Leave' }}
+                        </span>
                         {% endif %}
                     </td>
                     <td class="small text-nowrap">
