@@ -413,7 +413,290 @@ def get_faculty_timetable_grid(fac):
     )
     return grid, assigned_hours
 
+def _get_logged_in_faculty():
+    """Resolve the currently logged-in Faculty record from session."""
+    if session.get("role") != "faculty":
+        return None
+    for key in ("faculty_db_id", "faculty_pk", "user_id", "faculty_id"):
+        val = session.get(key)
+        if val is not None:
+            if isinstance(val, int) or (isinstance(val, str) and val.isdigit()):
+                fac = Faculty.query.get(int(val))
+                if fac:
+                    return fac
+            if isinstance(val, str):
+                fac = Faculty.query.filter(
+                    db.or_(
+                        Faculty.faculty_id == val,
+                        Faculty.initials == val,
+                        Faculty.email == val,
+                    )
+                ).first()
+                if fac:
+                    return fac
+    if session.get("user"):
+        u = str(session.get("user")).strip()
+        return Faculty.query.filter(
+            db.or_(
+                Faculty.faculty_id == u,
+                Faculty.initials == u,
+                Faculty.email == u,
+            )
+        ).first()
+    return None
 
+
+def _get_active_run_and_maps():
+    """Return active TimetableRun, class map, active faculty list, and per-faculty busy schedule."""
+    active_run = (
+        TimetableRun.query.filter_by(is_published=True)
+        .order_by(TimetableRun.created_at.desc(), TimetableRun.id.desc())
+        .first()
+        or TimetableRun.query.order_by(TimetableRun.created_at.desc(), TimetableRun.id.desc()).first()
+    )
+    class_map = {c.id: c.display_name for c in AcademicClass.query.all()}
+    active_faculty = Faculty.query.filter_by(is_active=True).order_by(Faculty.name.asc()).all()
+    fac_by_ini = {f.initials.strip().upper(): f for f in active_faculty if f.initials}
+
+    # busy_map[ini_upper][(day_letter, hour_int)] = list of slot dicts
+    busy_map = {ini: {} for ini in fac_by_ini}
+
+    if active_run:
+        slots = TimetableSlot.query.filter_by(run_id=active_run.id).all()
+        for s in slots:
+            if not s.faculty_initials:
+                continue
+            d = DAY_INDEX_TO_LETTER.get(s.day_order, str(s.day_order).strip().upper())
+            h = parse_hour_int(s.hour_slot)
+            if d not in DAY_ORDERS or h not in HOURS:
+                continue
+            sec_name = class_map.get(s.class_id, f"Class {s.class_id}")
+            tokens = {
+                t.strip().upper()
+                for t in re.split(r"[,/+&()]+|\s+", str(s.faculty_initials))
+                if t.strip()
+            }
+            for ini in tokens:
+                if ini not in busy_map:
+                    continue
+                busy_map[ini].setdefault((d, h), []).append({
+                    "class_name": sec_name,
+                    "subject": (s.subject_label or "").strip(),
+                    "is_lab": bool(s.is_lab),
+                    "is_fixed": bool(s.is_fixed),
+                    "is_external": False,
+                })
+
+        duties = FacultyExternalDuty.query.filter_by(
+            academic_year=active_run.academic_year,
+            semester_type=active_run.semester_type,
+        ).all()
+        for duty in duties:
+            if not duty.faculty or not duty.faculty.initials:
+                continue
+            ini = duty.faculty.initials.strip().upper()
+            if ini not in busy_map:
+                continue
+            d = DAY_INDEX_TO_LETTER.get(duty.day_order, str(duty.day_order).strip().upper())
+            h = parse_hour_int(duty.hour_slot)
+            if d not in DAY_ORDERS or h not in HOURS:
+                continue
+            busy_map[ini].setdefault((d, h), []).append({
+                "class_name": "External / BCA",
+                "subject": (duty.label or "External Duty").strip(),
+                "is_lab": "lab" in (duty.label or "").lower(),
+                "is_fixed": True,
+                "is_external": True,
+            })
+
+    return active_run, class_map, active_faculty, fac_by_ini, busy_map
+
+
+@app.route("/api/faculty/exchange-partners")
+def api_faculty_exchange_partners():
+    """Return faculties teaching at (partner_day, partner_hour) with class, subject, and swap clash status."""
+    me = _get_logged_in_faculty()
+    if not me:
+        return jsonify({"ok": False, "error": "Please sign in as faculty."}), 401
+
+    my_day = (request.args.get("my_day") or "").strip().upper()
+    my_hour = parse_hour_int(request.args.get("my_hour"))
+    partner_day = (request.args.get("partner_day") or "").strip().upper()
+    partner_hour = parse_hour_int(request.args.get("partner_hour"))
+    selected_class = (request.args.get("class_section") or "").strip()
+
+    if partner_day not in DAY_ORDERS or partner_hour not in HOURS:
+        return jsonify({"ok": False, "error": "Select a valid Partner Day Order and Hour."}), 400
+
+    active_run, _, active_faculty, _, busy_map = _get_active_run_and_maps()
+    if not active_run:
+        return jsonify({"ok": False, "error": "No timetable has been published yet."}), 200
+
+    my_ini = me.initials.strip().upper()
+    my_busy = busy_map.get(my_ini, {})
+    same_slot = (my_day == partner_day and my_hour == partner_hour)
+
+    me_at_partner_entries = my_busy.get((partner_day, partner_hour), [])
+    me_free_at_partner = (len(me_at_partner_entries) == 0)
+    me_partner_conflict = ", ".join(
+        f"{e['class_name']} ({e['subject']})" for e in me_at_partner_entries
+    )
+
+    my_at_my_entries = my_busy.get((my_day, my_hour), []) if (my_day in DAY_ORDERS and my_hour in HOURS) else []
+    my_slot_summary = ", ".join(
+        f"{e['class_name']} ({e['subject']})" for e in my_at_my_entries
+    ) or "Free Hour"
+
+    results = []
+    sel_cls_low = selected_class.lower()
+
+    for f in active_faculty:
+        if f.id == me.id or not f.initials:
+            continue
+        ini = f.initials.strip().upper()
+        f_busy = busy_map.get(ini, {})
+        entries = f_busy.get((partner_day, partner_hour), [])
+        if not entries:
+            continue
+
+        # Merge combined sections cleanly
+        classes_taken = []
+        subjects_taken = []
+        has_lab = False
+        is_external_only = True
+        for e in entries:
+            if e["class_name"] and e["class_name"] not in classes_taken:
+                classes_taken.append(e["class_name"])
+            if e["subject"] and e["subject"] not in subjects_taken:
+                subjects_taken.append(e["subject"])
+            if e["is_lab"]:
+                has_lab = True
+            if not e["is_external"]:
+                is_external_only = False
+
+        if is_external_only:
+            continue
+
+        class_display = " + ".join(classes_taken)
+        subject_display = " / ".join(subjects_taken)
+
+        same_class = bool(
+            sel_cls_low
+            and any(sel_cls_low in c.lower() or c.lower() in sel_cls_low for c in classes_taken)
+        )
+
+        partner_at_my_entries = (
+            f_busy.get((my_day, my_hour), [])
+            if (my_day in DAY_ORDERS and my_hour in HOURS)
+            else []
+        )
+        partner_free_at_my = (len(partner_at_my_entries) == 0)
+        partner_conflict = ", ".join(
+            f"{e['class_name']} ({e['subject']})" for e in partner_at_my_entries
+        )
+
+        results.append({
+            "id": f.id,
+            "name": f.name,
+            "initials": f.initials,
+            "designation": f.designation,
+            "stream": f.stream,
+            "class_name": class_display,
+            "subject": subject_display,
+            "is_lab": has_lab,
+            "same_class": same_class,
+            "partner_free_at_my_slot": partner_free_at_my,
+            "partner_conflict": partner_conflict,
+            "swap_clean": (not same_slot) and me_free_at_partner and partner_free_at_my,
+        })
+
+    # Rank: same class first, clean clash-free swaps first, non-lab first, then name
+    results.sort(key=lambda r: (
+        0 if r["same_class"] else 1,
+        0 if r["partner_free_at_my_slot"] else 1,
+        1 if r["is_lab"] else 0,
+        r["name"].lower(),
+    ))
+
+    return jsonify({
+        "ok": True,
+        "same_slot": same_slot,
+        "my_slot_summary": my_slot_summary,
+        "me_free_at_partner_slot": me_free_at_partner,
+        "me_partner_conflict": me_partner_conflict,
+        "partners": results,
+    })
+
+
+@app.route("/api/faculty/free-substitutes")
+def api_faculty_free_substitutes():
+    """Return faculties who have a free hour at (day, hour), ranked like HOD substitutions."""
+    me = _get_logged_in_faculty()
+    if not me:
+        return jsonify({"ok": False, "error": "Please sign in as faculty."}), 401
+
+    day = (request.args.get("day") or "").strip().upper()
+    hour = parse_hour_int(request.args.get("hour"))
+
+    if day not in DAY_ORDERS or hour not in HOURS:
+        return jsonify({"ok": False, "error": "Select a valid Day Order and Hour Slot."}), 400
+
+    active_run, _, active_faculty, _, busy_map = _get_active_run_and_maps()
+    if not active_run:
+        return jsonify({"ok": False, "error": "No timetable has been published yet."}), 200
+
+    free_list = []
+    for f in active_faculty:
+        if f.id == me.id or not f.initials:
+            continue
+        ini = f.initials.strip().upper()
+        f_busy = busy_map.get(ini, {})
+
+        # Skip anyone teaching or on external duty during (day, hour)
+        if (day, hour) in f_busy:
+            continue
+
+        day_hours = sorted(h for (d, h) in f_busy.keys() if d == day)
+        daily_load = len(day_hours)
+        cycle_load = len(f_busy)
+
+        # Check if taking this hour creates 3 consecutive teaching hours
+        occupied = set(day_hours) | {hour}
+        creates_streak = any(
+            (s in occupied and (s + 1) in occupied and (s + 2) in occupied)
+            for s in (1, 2, 3)
+        )
+
+        is_hod = (f.designation or "").strip().lower() == "hod"
+        free_list.append({
+            "id": f.id,
+            "name": f.name,
+            "initials": f.initials,
+            "designation": f.designation,
+            "stream": f.stream,
+            "daily_load": daily_load,
+            "cycle_load": cycle_load,
+            "max_hours": f.max_hours,
+            "creates_streak": creates_streak,
+            "is_hod": is_hod,
+            "busy_hours_text": ", ".join(f"Hr {h}" for h in day_hours) if day_hours else "Free all day",
+        })
+
+    # Smart ranking: avoid 3-hour streak, non-HoD preference, lightest day load, lightest cycle load
+    free_list.sort(key=lambda r: (
+        1 if r["creates_streak"] else 0,
+        1 if r["is_hod"] else 0,
+        r["daily_load"],
+        r["cycle_load"],
+        r["name"].lower(),
+    ))
+
+    return jsonify({
+        "ok": True,
+        "day": day,
+        "hour": hour,
+        "free_faculty": free_list,
+    })
 
 @app.route("/faculty/portal")
 def faculty_portal():
@@ -451,6 +734,34 @@ def faculty_portal():
 
     overrides = build_faculty_schedule_overrides(fac)
 
+    # Classes dropdown options from active TimetableRun (fallback to all AcademicClass)
+    active_run = (
+        TimetableRun.query.filter_by(is_published=True)
+        .order_by(TimetableRun.created_at.desc(), TimetableRun.id.desc())
+        .first()
+        or TimetableRun.query.order_by(TimetableRun.created_at.desc(), TimetableRun.id.desc()).first()
+    )
+    if active_run:
+        class_rows = AcademicClass.query.filter_by(
+            academic_year=active_run.academic_year,
+            semester_type=active_run.semester_type,
+        ).order_by(AcademicClass.program_type.desc(), AcademicClass.year_of_study, AcademicClass.section).all()
+    else:
+        class_rows = AcademicClass.query.order_by(
+            AcademicClass.program_type.desc(), AcademicClass.year_of_study, AcademicClass.section
+        ).all()
+
+    class_options = [c.display_name for c in class_rows]
+    # Also include any combined class labels present in this faculty's own timetable grid
+    for d in DAY_ORDERS:
+        for h in HOURS:
+            slot = grid[d][h]
+            if slot and slot.get("section") and slot["section"] != "External / BCA":
+                if slot["section"] not in class_options:
+                    class_options.append(slot["section"])
+
+    pending_incoming_count = sum(1 for r in incoming_requests if r.status == "pending")
+
     return render_template(
         "faculty_portal.html",
         faculty=fac,
@@ -466,6 +777,8 @@ def faculty_portal():
         approved_count=approved_count,
         today_iso=date.today().isoformat(),
         overrides=overrides,
+        class_options=class_options,
+        pending_incoming_count=pending_incoming_count,
     )
 
 
@@ -483,6 +796,15 @@ def faculty_submit_request():
     class_section = (request.form.get("class_section") or "").strip()
     subject_name = (request.form.get("subject_name") or "").strip()
     reason = (request.form.get("reason") or "").strip()
+
+    target_fac = Faculty.query.get(target_faculty_id) if target_faculty_id else None
+    if target_fac:
+        flash(
+            f"Request sent to HOD and notified {target_fac.name} ({target_fac.initials}).",
+            "success",
+        )
+    else:
+        flash("Request submitted to HOD for review.", "success")
 
     if req_type not in ("mutual_exchange", "substitution", "leave_permission"):
         flash("Invalid request type.", "danger")
