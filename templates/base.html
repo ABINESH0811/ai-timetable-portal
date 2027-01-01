@@ -30,8 +30,8 @@
 
 <body class="d-flex flex-column min-vh-100">
     <nav class="navbar navbar-expand-xl portal-navbar sticky-top">
-        <div class="container-fluid px-3 px-lg-4" style="max-width: 1440px;">
-            <a class="navbar-brand portal-brand d-flex align-items-center gap-2 py-0"
+        <div class="container-fluid px-3 px-xxl-4" style="max-width: 1480px;">
+            <a class="navbar-brand portal-brand d-flex align-items-center gap-2 py-0 me-2 flex-shrink-0"
                 href="{{ url_for('faculty_portal') if session.get('role') == 'faculty' else url_for('dashboard') }}">
                 <span class="portal-brand-mark" aria-hidden="true">
                     <i class="bi bi-calendar3-week-fill"></i>
@@ -49,7 +49,7 @@
 
             <div class="collapse navbar-collapse" id="mainNav">
                 {% if admin_username %}
-                <ul class="navbar-nav nav-pills-custom me-auto ms-xl-4 gap-1 my-3 my-xl-0">
+                <ul class="navbar-nav nav-pills-custom me-auto ms-xl-2 gap-1 gap-xl-0 gap-xxl-1 my-3 my-xl-0">
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}"
                             href="{{ url_for('dashboard') }}">
@@ -100,35 +100,39 @@
                     </li>
                 </ul>
 
-                <div class="d-flex align-items-center gap-2 pb-2 pb-xl-0 flex-wrap">
-                    <button type="button" class="theme-toggle-btn js-theme-toggle" title="Switch color theme"
-                        aria-label="Switch color theme">
+                <div
+                    class="d-flex align-items-center gap-2 pb-2 pb-xl-0 ms-xl-2 flex-wrap flex-xl-nowrap flex-shrink-0">
+                    <button type="button" class="theme-toggle-btn js-theme-toggle flex-shrink-0"
+                        title="Switch color theme" aria-label="Switch color theme">
                         <i class="bi bi-moon-stars-fill js-theme-icon"></i>
                     </button>
                     <span class="user-pill">
                         <i class="bi bi-shield-check text-primary"></i>
                         <span>{{ admin_username }}</span>
                     </span>
-                    <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                    <a href="{{ url_for('logout') }}"
+                        class="btn btn-sm btn-outline-danger rounded-pill px-2 px-xxl-3 text-nowrap flex-shrink-0">
                         <i class="bi bi-box-arrow-right me-1"></i>Logout
                     </a>
                 </div>
 
                 {% elif session.get('role') == 'faculty' %}
-                <div class="d-flex align-items-center gap-2 ms-auto my-2 my-xl-0 flex-wrap">
-                    <button type="button" class="theme-toggle-btn js-theme-toggle" title="Switch color theme"
-                        aria-label="Switch color theme">
+                <div
+                    class="d-flex align-items-center gap-2 ms-auto my-2 my-xl-0 flex-wrap flex-xl-nowrap flex-shrink-0">
+                    <button type="button" class="theme-toggle-btn js-theme-toggle flex-shrink-0"
+                        title="Switch color theme" aria-label="Switch color theme">
                         <i class="bi bi-moon-stars-fill js-theme-icon"></i>
                     </button>
-                    <button type="button" class="btn btn-sm btn-soft rounded-pill px-3" data-bs-toggle="modal"
-                        data-bs-target="#facultyChangePasswordModal">
+                    <button type="button" class="btn btn-sm btn-soft rounded-pill px-3 text-nowrap flex-shrink-0"
+                        data-bs-toggle="modal" data-bs-target="#facultyChangePasswordModal">
                         <i class="bi bi-key me-1"></i>Change Password
                     </button>
                     <span class="user-pill">
                         <i class="bi bi-mortarboard-fill text-primary"></i>
                         <span>{{ session.get('faculty_name') or session.get('user') }}</span>
                     </span>
-                    <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                    <a href="{{ url_for('logout') }}"
+                        class="btn btn-sm btn-outline-danger rounded-pill px-3 text-nowrap flex-shrink-0">
                         <i class="bi bi-box-arrow-right me-1"></i>Logout
                     </a>
                 </div>
