@@ -1098,7 +1098,17 @@ def syllabi():
                     ).all()
                     for req in req_rows:
                         req.subject_name = new_acronym
-
+            if old_acronym and old_acronym != new_acronym:
+                for alloc in CourseAllocation.query.filter(
+                    db.or_(
+                        CourseAllocation.course_id == course.id,
+                        db.and_(
+                            CourseAllocation.class_id.in_(matching_class_ids) if matching_class_ids else False,
+                            CourseAllocation.subject_label == old_acronym,
+                        ),
+                    )
+                ).all():
+                    alloc.subject_label = new_acronym
             db.session.commit()
             if synced_slots:
                 flash(
@@ -1167,13 +1177,34 @@ def faculty():
         elif action == "update_faculty":
             fid = int(request.form.get("faculty_id"))
             f = Faculty.query.get_or_404(fid)
+
+            old_initials = (f.initials or "").strip()
+            new_initials = (request.form.get("initials") or old_initials).strip().upper()
+
+            if not new_initials:
+                flash("Faculty initials cannot be empty.", "danger")
+                return redirect(url_for("faculty"))
+
+            if new_initials != old_initials:
+                dup = Faculty.query.filter(Faculty.initials == new_initials, Faculty.id != f.id).first()
+                if dup:
+                    flash(f"Initials '{new_initials}' are already assigned to {dup.name}.", "danger")
+                    return redirect(url_for("faculty"))
+
+            f.initials = new_initials
             f.name = request.form.get("name", f.name).strip()
             f.designation = request.form.get("designation", f.designation)
             f.stream = request.form.get("stream", f.stream)
             f.max_hours = int(request.form.get("max_hours", f.max_hours))
             f.is_active = ("is_active" in request.form)
+
+            synced = sync_faculty_initials_everywhere(old_initials, new_initials)
             db.session.commit()
-            flash(f"Updated {f.name} ({f.initials}).", "success")
+
+            if synced:
+                flash(f"Updated {f.name} ({f.initials}) and synced {synced} timetable/slot record(s).", "success")
+            else:
+                flash(f"Updated {f.name} ({f.initials}).", "success")
 
         elif action == "add_duty":
             fid = int(request.form.get("faculty_id"))
@@ -1204,7 +1235,6 @@ def faculty():
         FacultyExternalDuty.faculty_id, FacultyExternalDuty.day_order, FacultyExternalDuty.hour_slot
     ).all()
     return render_template("faculty.html", staff=staff, duties=duties)
-
 
 # -------------------- CLASSES, PRE-LOCK FIXED SLOTS & ALLOCATIONS --------------------
 
@@ -1237,6 +1267,30 @@ def classes_setup():
             flash(f"Added class '{display}'. Lock fixed slots and assign faculty below.", "success")
             return redirect(url_for("classes_setup", class_id=ac.id))
 
+        elif action == "update_class":
+            cid = int(request.form.get("class_id"))
+            ac = AcademicClass.query.get_or_404(cid)
+            old_display = (ac.display_name or "").strip()
+            new_display = (request.form.get("display_name") or "").strip()
+
+            if not new_display:
+                flash("Class display name cannot be empty.", "danger")
+                return redirect(url_for("classes_setup", class_id=cid))
+
+            ac.display_name = new_display
+            if request.form.get("section"):
+                ac.section = request.form.get("section").strip().upper()
+            if request.form.get("syllabus_version_id"):
+                ac.syllabus_version_id = int(request.form.get("syllabus_version_id"))
+
+            synced = sync_class_name_everywhere(old_display, ac.display_name)
+            db.session.commit()
+            if synced:
+                flash(f"Updated class '{ac.display_name}' and synced {synced} request record(s).", "success")
+            else:
+                flash(f"Updated class '{ac.display_name}'.", "success")
+            return redirect(url_for("classes_setup", class_id=cid))
+
         elif action == "delete_class":
             cid = int(request.form.get("class_id"))
             ac = AcademicClass.query.get_or_404(cid)
@@ -1261,6 +1315,9 @@ def classes_setup():
                 ).all()
 
             fac_lookup = {f.id: f.initials.upper() for f in Faculty.query.all()}
+            total_pub_synced = 0
+            total_pub_conflicts = 0
+
             for target in targets:
                 prev_fac = {
                     (fs.day_order, fs.hour_slot): (fs.faculty_id, fs.assist_faculty_initials)
@@ -1283,7 +1340,6 @@ def classes_setup():
                             fac_id = prev_fid if raw_fid else None
                             assist_ini = prev_assist if raw_assist else None
 
-                        # Avoid duplicating Lead as Assist
                         if fac_id and assist_ini and fac_lookup.get(fac_id) == assist_ini:
                             assist_ini = None
 
@@ -1294,15 +1350,25 @@ def classes_setup():
                             subject_label=val, faculty_id=fac_id,
                             assist_faculty_initials=assist_ini, stream=stream
                         ))
+
+                db.session.flush()
+                s_cnt, c_cnt = sync_fixed_slots_to_published(target, fac_lookup)
+                total_pub_synced += s_cnt
+                total_pub_conflicts += c_cnt
+
             db.session.commit()
+            sync_note = f" Synced {total_pub_synced} slot(s) to the published timetable." if total_pub_synced else ""
+            conflict_note = (
+                f" ({total_pub_conflicts} slot(s) already hold a scheduled theory/lab hour—re-generate or swap to apply.)"
+                if total_pub_conflicts else ""
+            )
             if apply_all:
                 flash(
-                    f"Copied locked time slots to all {len(targets)} section(s) in Year {ac.year_of_study}. "
-                    "Assign separate department faculty for GE/OE in each section.",
+                    f"Copied locked time slots to all {len(targets)} section(s) in Year {ac.year_of_study}.{sync_note}{conflict_note}",
                     "success",
                 )
             else:
-                flash(f"Saved locked fixed slots for {ac.display_name}.", "success")
+                flash(f"Saved locked fixed slots for {ac.display_name}.{sync_note}{conflict_note}", "success")
             return redirect(url_for("classes_setup", class_id=cid))
 
         elif action == "detect_fixed_pdf":
@@ -1441,7 +1507,6 @@ def classes_setup():
                     touched_classes.add(target.id)
                 applied += 1
 
-            # Auto-remove old AI-scheduled lab allocations for classes that now have fixed labs
             removed_ai_labs = 0
             if remove_dup_labs and classes_with_new_labs:
                 old_lab_allocs = CourseAllocation.query.filter(
@@ -1593,7 +1658,6 @@ def classes_setup():
                 return redirect(url_for("classes_setup", class_id=cid))
 
             if is_lab:
-                # Per-hour lab assistant dropdowns (Hr 1, Hr 2, ...)
                 assist_slots = [x.strip().upper() for x in request.form.getlist("add_assist_slot[]")][:block_size]
                 lead_fac = Faculty.query.get(lead_id)
                 lead_ini = lead_fac.initials.upper() if lead_fac else ""
@@ -1650,9 +1714,9 @@ def classes_setup():
 
             fid1 = int(raw_fid1)
             t1 = max(1, int((request.form.get("times_1") or "1").strip() or 1))
+            synced_slots = 0
 
             if a1.is_lab or a1.block_size > 1:
-                # Lab row: update Lead, number of blocks, and per-hour Assistant dropdowns
                 assist_slots = [x.strip().upper() for x in request.form.getlist("assist_slot[]")][:max(1, a1.block_size)]
                 lead_fac = Faculty.query.get(fid1)
                 lead_ini = lead_fac.initials.upper() if lead_fac else ""
@@ -1666,8 +1730,8 @@ def classes_setup():
                 a1.lead_faculty_id = fid1
                 a1.times_per_cycle = t1
                 a1.assist_faculty_initials = ",".join(assist_slots) if any(assist_slots) else None
+                synced_slots += sync_allocation_faculty_to_timetables(a1)
             else:
-                # Theory row: update Staff 1 + optional Staff 2 split
                 raw_fid2 = (request.form.get("lead_faculty_id_2") or "").strip()
                 t2 = int((request.form.get("times_2") or "0").strip() or 0)
 
@@ -1677,6 +1741,7 @@ def classes_setup():
 
                 a1.lead_faculty_id = fid1
                 a1.times_per_cycle = t1
+                synced_slots += sync_allocation_faculty_to_timetables(a1)
 
                 raw_aid2 = (request.form.get("alloc_id_2") or "").strip()
                 a2 = CourseAllocation.query.get(int(raw_aid2)) if raw_aid2 else None
@@ -1692,6 +1757,7 @@ def classes_setup():
                         a2.block_size = a1.block_size
                         a2.is_lab = a1.is_lab
                         a2.combined_group = cg2
+                        synced_slots += sync_allocation_faculty_to_timetables(a2)
                     else:
                         db.session.add(CourseAllocation(
                             class_id=a1.class_id, course_id=a1.course_id,
@@ -1707,62 +1773,13 @@ def classes_setup():
                     db.session.delete(a2)
 
             db.session.commit()
-            flash(f"Updated staff allotment for {a1.subject_label}.", "success")
-            return redirect(url_for("classes_setup", class_id=cid))
-
-        elif action == "save_subject_allotment":
-            raw_aid1 = (request.form.get("alloc_id_1") or "").strip()
-            raw_fid1 = (request.form.get("lead_faculty_id_1") or "").strip()
-            if not raw_aid1 or not raw_fid1:
-                flash("Missing allotment or Staff 1 selection. Please refresh and try again.", "warning")
-                return redirect(url_for("classes_setup"))
-
-            a1 = CourseAllocation.query.get_or_404(int(raw_aid1))
-            cid = a1.class_id
-
-            fid1 = int(raw_fid1)
-            t1 = max(1, int((request.form.get("times_1") or "1").strip() or 1))
-            raw_fid2 = (request.form.get("lead_faculty_id_2") or "").strip()
-            t2 = int((request.form.get("times_2") or "0").strip() or 0)
-
-            if raw_fid2 and t2 > 0 and int(raw_fid2) == fid1:
-                flash("Staff 1 and Staff 2 cannot be the same faculty. Combine the hours under Staff 1 instead.", "warning")
-                return redirect(url_for("classes_setup", class_id=cid))
-
-            a1.lead_faculty_id = fid1
-            a1.times_per_cycle = t1
-
-            raw_aid2 = (request.form.get("alloc_id_2") or "").strip()
-            a2 = CourseAllocation.query.get(int(raw_aid2)) if raw_aid2 else None
-
-            if raw_fid2 and t2 > 0:
-                base_cg = (a1.combined_group or "").split("#")[0] or None
-                cg2 = f"{base_cg}#2" if base_cg else None
-                if a2:
-                    a2.lead_faculty_id = int(raw_fid2)
-                    a2.times_per_cycle = t2
-                    a2.subject_label = a1.subject_label
-                    a2.stream = a1.stream
-                    a2.block_size = a1.block_size
-                    a2.is_lab = a1.is_lab
-                    a2.combined_group = cg2
-                else:
-                    db.session.add(CourseAllocation(
-                        class_id=a1.class_id, course_id=a1.course_id,
-                        subject_label=a1.subject_label, stream=a1.stream,
-                        lead_faculty_id=int(raw_fid2), assist_faculty_initials=None,
-                        times_per_cycle=t2, block_size=a1.block_size,
-                        is_lab=a1.is_lab, combined_group=cg2,
-                    ))
-            elif a2:
-                # Clear FK reference in generated timetable slots before deleting in PostgreSQL
-                TimetableSlot.query.filter_by(allocation_id=a2.id).update(
-                    {"allocation_id": None}, synchronize_session=False
+            if synced_slots:
+                flash(
+                    f"Updated staff allotment for {a1.subject_label} and synced {synced_slots} timetable slot(s).",
+                    "success",
                 )
-                db.session.delete(a2)
-
-            db.session.commit()
-            flash(f"Updated staff allotment for {a1.subject_label}.", "success")
+            else:
+                flash(f"Updated staff allotment for {a1.subject_label}.", "success")
             return redirect(url_for("classes_setup", class_id=cid))
 
         elif action == "delete_allocation":
@@ -1793,7 +1810,6 @@ def classes_setup():
     subject_allotments = []
     total_fixed = total_dept = 0
 
-    # Live workload count per faculty (for dropdown display: e.g. "RA (14/18)")
     faculty_load = defaultdict(int)
     for a in CourseAllocation.query.all():
         if a.lead_faculty:
@@ -1835,7 +1851,6 @@ def classes_setup():
             elif not c.is_external and c.hours_per_week > 0:
                 syllabus_dept_courses.append(c)
 
-        # Build display rows: labs get per-hour assist slots; theory pairs up to 2 staff
         theory_grouped = {}
         for a in sorted(selected_class.allocations, key=lambda r: (r.subject_label.lower(), r.id)):
             if a.is_lab or a.block_size > 1:
@@ -1983,8 +1998,6 @@ def timetable():
 @app.route("/substitutions")
 @login_required
 def substitutions():
-    import re
-
     day_labels = ["A", "B", "C", "D", "E", "F"]
     selected_day = request.args.get("day", default=0, type=int)
     selected_hour = request.args.get("hour", default=1, type=int)
@@ -2670,6 +2683,195 @@ def build_faculty_schedule_overrides(fac):
 
     return overrides
 
+def _replace_initials_token(raw_val, old_init, new_init):
+    """Replace exact faculty initials inside single or co-taught strings like 'FM+VF'."""
+    if not raw_val or not old_init or old_init == new_init:
+        return raw_val, False
+    parts = re.split(r"(\s*[+/,]\s*)", raw_val)
+    changed = False
+    rebuilt = []
+    for part in parts:
+        if part.strip() == old_init:
+            rebuilt.append(new_init)
+            changed = True
+        else:
+            rebuilt.append(part)
+    return "".join(rebuilt), changed
+
+
+def sync_faculty_initials_everywhere(old_initials, new_initials):
+    """Cascade updated faculty initials to all timetable slots, pre-locks, and cached fields."""
+    old_init = (old_initials or "").strip()
+    new_init = (new_initials or "").strip()
+    if not old_init or not new_init or old_init == new_init:
+        return 0
+
+    synced = 0
+
+    # 1. Sync TimetableSlot rows (published & draft schedules, Faculty Portal grid, exports)
+    slots = TimetableSlot.query.filter(
+        TimetableSlot.faculty_initials.isnot(None),
+        TimetableSlot.faculty_initials.contains(old_init),
+    ).all()
+    for slot in slots:
+        updated, changed = _replace_initials_token(slot.faculty_initials, old_init, new_init)
+        if changed:
+            slot.faculty_initials = updated
+            synced += 1
+
+    # 2. Sync pre-locked FixedSlot templates (Dept GE/OE slots with assigned faculty)
+    fixed_model = globals().get("FixedSlot")
+    if fixed_model is not None and hasattr(fixed_model, "faculty_initials"):
+        fixed_rows = fixed_model.query.filter(
+            fixed_model.faculty_initials.isnot(None),
+            fixed_model.faculty_initials.contains(old_init),
+        ).all()
+        for fx in fixed_rows:
+            updated, changed = _replace_initials_token(fx.faculty_initials, old_init, new_init)
+            if changed:
+                fx.faculty_initials = updated
+                synced += 1
+
+    # 3. Sync any External/BCA duty table that stores initials as text
+    for model_name in ("ExternalDuty", "BCADuty"):
+        duty_model = globals().get(model_name)
+        if duty_model is not None and hasattr(duty_model, "faculty_initials"):
+            duty_rows = duty_model.query.filter(
+                duty_model.faculty_initials.isnot(None),
+                duty_model.faculty_initials.contains(old_init),
+            ).all()
+            for row in duty_rows:
+                updated, changed = _replace_initials_token(row.faculty_initials, old_init, new_init)
+                if changed:
+                    row.faculty_initials = updated
+                    synced += 1
+
+    return synced
+
+
+def sync_class_name_everywhere(old_name, new_name):
+    """Cascade updated AcademicClass display names to text-based request and schedule fields."""
+    old_cls = (old_name or "").strip()
+    new_cls = (new_name or "").strip()
+    if not old_cls or not new_cls or old_cls == new_cls:
+        return 0
+
+    synced = 0
+
+    # 1. Sync FacultyRequest history & active exchanges/substitutions
+    #    (TimetableSlot links by class_id FK, so it updates automatically via relationship)
+    req_model = globals().get("FacultyRequest")
+    if req_model is not None and hasattr(req_model, "class_section"):
+        req_rows = req_model.query.filter_by(class_section=old_cls).all()
+        for req in req_rows:
+            req.class_section = new_cls
+            synced += 1
+
+    # 2. Sync any optional model that stores class name as plain text
+    for model_name in ("ExternalDuty", "BCADuty", "FixedSlot"):
+        mdl = globals().get(model_name)
+        if mdl is not None:
+            for col in ("class_name", "class_section"):
+                if hasattr(mdl, col):
+                    rows = mdl.query.filter(getattr(mdl, col) == old_cls).all()
+                    for row in rows:
+                        setattr(row, col, new_cls)
+                        synced += 1
+
+    return synced
+
+def sync_fixed_slots_to_published(academic_class, fac_lookup):
+    """Sync a class's FixedSlot edits directly to the currently published TimetableRun."""
+    pub_run = TimetableRun.query.filter_by(is_published=True).order_by(TimetableRun.id.desc()).first()
+    if not pub_run:
+        return 0, 0
+
+    fixed_map = {
+        (fs.day_order, fs.hour_slot): fs
+        for fs in FixedSlot.query.filter_by(class_id=academic_class.id).all()
+    }
+    existing_slots = {
+        (s.day_order, s.hour_slot): s
+        for s in TimetableSlot.query.filter_by(run_id=pub_run.id, class_id=academic_class.id).all()
+    }
+
+    synced = 0
+    skipped_conflicts = 0
+
+    # Remove published fixed slots that were cleared in Pre-Lock
+    for key, slot in list(existing_slots.items()):
+        if slot.is_fixed and key not in fixed_map:
+            db.session.delete(slot)
+            synced += 1
+
+    # Update or insert current fixed slots on the published timetable
+    for (d, h), fs in fixed_map.items():
+        lead_ini = fac_lookup.get(fs.faculty_id, "") if fs.faculty_id else ""
+        assist_ini = (fs.assist_faculty_initials or "").strip().upper()
+        if assist_ini == lead_ini:
+            assist_ini = ""
+        fac_str = "+".join([p for p in (lead_ini, assist_ini) if p]) or None
+        is_lab = (
+            (fs.stream == "Lab")
+            or ("lab" in fs.subject_label.lower())
+            or ("practical" in fs.subject_label.lower())
+        )
+
+        cur = existing_slots.get((d, h))
+        if cur is None:
+            db.session.add(TimetableSlot(
+                run_id=pub_run.id,
+                class_id=academic_class.id,
+                day_order=d,
+                hour_slot=h,
+                subject_label=fs.subject_label,
+                faculty_initials=fac_str,
+                is_fixed=True,
+                is_lab=is_lab,
+                allocation_id=None,
+            ))
+            synced += 1
+        elif cur.is_fixed:
+            cur.subject_label = fs.subject_label
+            cur.faculty_initials = fac_str
+            cur.is_lab = is_lab
+            synced += 1
+        else:
+            skipped_conflicts += 1
+
+    return synced, skipped_conflicts
+
+
+def sync_allocation_faculty_to_timetables(alloc):
+    """Sync updated Lead/Assistant staff on a CourseAllocation to all linked TimetableSlots."""
+    lead_fac = Faculty.query.get(alloc.lead_faculty_id) if alloc.lead_faculty_id else None
+    lead_ini = lead_fac.initials.strip().upper() if lead_fac else ""
+    slots = TimetableSlot.query.filter_by(allocation_id=alloc.id).order_by(
+        TimetableSlot.run_id, TimetableSlot.day_order, TimetableSlot.hour_slot
+    ).all()
+    if not slots:
+        return 0
+
+    if alloc.is_lab or (alloc.block_size or 1) > 1:
+        assist_slots = [x.strip().upper() for x in (alloc.assist_faculty_initials or "").split(",")]
+        grouped = defaultdict(list)
+        for s in slots:
+            grouped[(s.run_id, s.day_order)].append(s)
+        for day_slots in grouped.values():
+            day_slots.sort(key=lambda x: x.hour_slot)
+            for idx, s in enumerate(day_slots):
+                assist_ini = assist_slots[idx] if idx < len(assist_slots) else ""
+                if assist_ini == lead_ini:
+                    assist_ini = ""
+                parts = [p for p in (lead_ini, assist_ini) if p]
+                s.faculty_initials = "+".join(parts) or None
+                s.subject_label = alloc.subject_label
+    else:
+        for s in slots:
+            s.faculty_initials = lead_ini or None
+            s.subject_label = alloc.subject_label
+
+    return len(slots)
 with app.app_context():
     db.create_all()
     ensure_faculty_columns()

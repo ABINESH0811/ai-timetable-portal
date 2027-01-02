@@ -209,7 +209,8 @@
             <span>Department Staff</span>
             <span class="badge rounded-pill bg-primary-subtle text-primary fs-6 ms-1">{{ staff|length }}</span>
           </h2>
-          <div class="small text-muted mt-1">Edit name, designation, stream, workload cap, or active status inline.
+          <div class="small text-muted mt-1">Edit initials, name, designation, stream, workload cap, or active status
+            inline.
           </div>
         </div>
 
@@ -231,7 +232,7 @@
           <table class="table table-sm table-hover roster-table align-middle mb-0" id="facultyRosterTable">
             <thead>
               <tr>
-                <th class="ps-3" style="width: 72px;">Initials</th>
+                <th class="ps-3" style="width: 92px;">Initials</th>
                 <th style="min-width: 175px;">Name</th>
                 <th style="min-width: 155px;">Designation</th>
                 <th style="min-width: 118px;">Stream</th>
@@ -249,7 +250,10 @@
                     <input type="hidden" name="action" value="update_faculty">
                     <input type="hidden" name="faculty_id" value="{{ f.id }}">
                   </form>
-                  <span class="badge bg-primary-subtle text-primary fw-bold px-2 py-1">{{ f.initials }}</span>
+                  <input type="text" name="initials" form="fac-form-{{ f.id }}"
+                    class="form-control form-control-sm fw-bold text-uppercase text-center text-primary"
+                    style="width: 78px;" value="{{ f.initials }}" maxlength="10" required
+                    aria-label="Initials for {{ f.name }}">
                 </td>
                 <td>
                   <input type="text" name="name" form="fac-form-{{ f.id }}" class="form-control form-control-sm"
