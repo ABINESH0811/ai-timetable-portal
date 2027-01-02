@@ -326,7 +326,7 @@ def forecast_staffing(
 def forecast_multi_year_rollout(
     start_year: int = 2026,
     current_ug_sections: dict[int, int] | None = None,
-    new_intake_sections: int = 4,
+    new_intake_sections: int = 3,
     pg_sections: dict[int, int] | None = None,
     semester_type: str = "EVEN",
     hybrid_commerce_ratio: float = 0.5,
