@@ -1019,13 +1019,94 @@ def syllabi():
         elif action == "update_course":
             cid = int(request.form.get("course_id"))
             course = Course.query.get_or_404(cid)
-            course.acronym = request.form.get("acronym", course.acronym).strip()
+
+            old_acronym = (course.acronym or "").strip()
+            new_acronym = (request.form.get("acronym") or "").strip() or old_acronym
+
+            course.acronym = new_acronym
             course.hours_per_week = int(request.form.get("hours_per_week", course.hours_per_week))
             course.stream = request.form.get("stream", course.stream)
             course.is_external = (course.stream == "External")
             course.is_lab = ("is_lab" in request.form)
+
+            synced_slots = 0
+            updated_slot_ids = set()
+
+            # 1. Sync all TimetableSlot rows linked directly through CourseAllocation
+            #    (Updates published & draft timetables, Faculty Portal grid, and exports)
+            alloc_model = globals().get("CourseAllocation")
+            if alloc_model is not None:
+                alloc_ids = [
+                    a.id for a in alloc_model.query.filter_by(course_id=course.id).all()
+                ]
+                if alloc_ids:
+                    linked_slots = TimetableSlot.query.filter(
+                        TimetableSlot.allocation_id.in_(alloc_ids)
+                    ).all()
+                    for slot in linked_slots:
+                        if old_acronym and old_acronym in (slot.subject_label or ""):
+                            slot.subject_label = slot.subject_label.replace(old_acronym, new_acronym, 1)
+                        else:
+                            slot.subject_label = new_acronym
+                        slot.is_lab = course.is_lab
+                        updated_slot_ids.add(slot.id)
+                        synced_slots += 1
+
+            # 2. Identify classes using this syllabus & semester for unlinked/fixed slots & requests
+            class_query = AcademicClass.query
+            if hasattr(AcademicClass, "syllabus_version_id"):
+                class_query = class_query.filter_by(syllabus_version_id=course.syllabus_version_id)
+            elif hasattr(AcademicClass, "syllabus_id"):
+                class_query = class_query.filter_by(syllabus_id=course.syllabus_version_id)
+            if hasattr(AcademicClass, "semester_number"):
+                class_query = class_query.filter_by(semester_number=course.semester)
+
+            matching_classes = class_query.all()
+            matching_class_ids = [c.id for c in matching_classes]
+            matching_class_names = [
+                c.display_name for c in matching_classes if getattr(c, "display_name", None)
+            ]
+
+            if old_acronym and old_acronym != new_acronym and matching_class_ids:
+                # 2a. Sync any TimetableSlot rows without allocation_id (e.g., fixed/GE/OE slots)
+                fallback_slots = TimetableSlot.query.filter(
+                    TimetableSlot.class_id.in_(matching_class_ids),
+                    TimetableSlot.subject_label == old_acronym,
+                ).all()
+                for slot in fallback_slots:
+                    if slot.id not in updated_slot_ids:
+                        slot.subject_label = new_acronym
+                        slot.is_lab = course.is_lab
+                        synced_slots += 1
+
+                # 2b. Sync pre-locked FixedSlot templates if that model exists
+                fixed_model = globals().get("FixedSlot")
+                if fixed_model is not None and hasattr(fixed_model, "subject_label"):
+                    fixed_rows = fixed_model.query.filter(
+                        fixed_model.class_id.in_(matching_class_ids),
+                        fixed_model.subject_label == old_acronym,
+                    ).all()
+                    for fx in fixed_rows:
+                        fx.subject_label = new_acronym
+
+                # 2c. Sync Faculty Portal exchange/substitution request history
+                req_model = globals().get("FacultyRequest")
+                if req_model is not None and matching_class_names:
+                    req_rows = req_model.query.filter(
+                        req_model.class_section.in_(matching_class_names),
+                        req_model.subject_name == old_acronym,
+                    ).all()
+                    for req in req_rows:
+                        req.subject_name = new_acronym
+
             db.session.commit()
-            flash(f"Updated {course.course_code} ({course.acronym}).", "success")
+            if synced_slots:
+                flash(
+                    f"Updated {course.course_code} ({course.acronym}) and synced {synced_slots} timetable slot(s).",
+                    "success",
+                )
+            else:
+                flash(f"Updated {course.course_code} ({course.acronym}).", "success")
             return redirect(url_for("syllabi", view_id=course.syllabus_version_id))
 
         elif action == "delete_syllabus":
