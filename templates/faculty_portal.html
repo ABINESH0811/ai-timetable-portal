@@ -76,6 +76,28 @@
         border: 1px solid var(--border);
         background-color: var(--bg-subtle);
         font-size: 0.825rem;
+        flex-shrink: 0;
+    }
+
+    .approved-list-scroll {
+        max-height: 260px;
+        overflow-y: auto;
+        padding-right: 0.35rem;
+        scrollbar-width: thin;
+        scrollbar-color: var(--border-strong) transparent;
+    }
+
+    .approved-list-scroll::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .approved-list-scroll::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .approved-list-scroll::-webkit-scrollbar-thumb {
+        background-color: var(--border-strong);
+        border-radius: 999px;
     }
 
     .search-results-surface {
@@ -326,10 +348,11 @@
 
             <div class="card-soft-body py-3">
                 {% if approved_exchanges.items %}
-                <div class="d-flex flex-column gap-2">
+                <div class="d-flex flex-column gap-2 approved-list-scroll pe-1"
+                    style="max-height: 260px; overflow-y: auto;">
                     {% for item in approved_exchanges.items %}
                     {% set r = item.req %}
-                    <div class="approved-entry-item">
+                    <div class="approved-entry-item flex-shrink-0">
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <span class="fw-bold text-body">{{ r.request_date }}</span>
                             {% if item.role == 'requester' %}
@@ -403,10 +426,11 @@
 
             <div class="card-soft-body py-3">
                 {% if approved_subs.items %}
-                <div class="d-flex flex-column gap-2">
+                <div class="d-flex flex-column gap-2 approved-list-scroll pe-1"
+                    style="max-height: 260px; overflow-y: auto;">
                     {% for item in approved_subs.items %}
                     {% set r = item.req %}
-                    <div class="approved-entry-item">
+                    <div class="approved-entry-item flex-shrink-0">
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <span class="fw-bold text-body">{{ r.request_date }}</span>
                             {% if item.role == 'partner' %}
@@ -470,9 +494,10 @@
 
             <div class="card-soft-body py-3">
                 {% if approved_leaves.items %}
-                <div class="d-flex flex-column gap-2">
+                <div class="d-flex flex-column gap-2 approved-list-scroll pe-1"
+                    style="max-height: 260px; overflow-y: auto;">
                     {% for r in approved_leaves.items %}
-                    <div class="approved-entry-item">
+                    <div class="approved-entry-item flex-shrink-0">
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <span class="fw-bold text-body">{{ r.request_date }}</span>
                             <span class="badge bg-danger-subtle text-danger">{{ r.leave_scope or 'Permission / Leave'
