@@ -135,8 +135,8 @@
     <div class="d-flex align-items-center gap-2">
         <i class="bi bi-bell-fill text-primary fs-5"></i>
         <span>
-            <strong>{{ pending_incoming_count }} pending exchange / substitution request(s)</strong> involve you as the
-            concerned faculty and await HOD review.
+            <strong>{{ pending_incoming_count }} exchange / substitution request(s)</strong> involve you as the
+            concerned faculty and are awaiting HOD approval.
         </span>
     </div>
     <a href="#incomingRequestsCard" class="btn btn-sm btn-navy px-3">View Requests</a>
@@ -163,7 +163,7 @@
         <div class="kpi-card">
             <div class="d-flex justify-content-between align-items-start gap-2">
                 <div>
-                    <div class="kpi-label">Pending HOD Review</div>
+                    <div class="kpi-label">Awaiting HOD Approval</div>
                     <div class="kpi-value mt-2 text-warning">{{ pending_count }}</div>
                     <div class="small text-muted mt-1">Submitted requests awaiting action</div>
                 </div>
@@ -176,7 +176,7 @@
         <div class="kpi-card">
             <div class="d-flex justify-content-between align-items-start gap-2">
                 <div>
-                    <div class="kpi-label">Approved Requests</div>
+                    <div class="kpi-label">HOD-Approved Requests</div>
                     <div class="kpi-value mt-2 text-success">{{ approved_count }}</div>
                     <div class="small text-muted mt-1">Cleared by HOD</div>
                 </div>
@@ -189,7 +189,7 @@
         <div class="kpi-card">
             <div class="d-flex justify-content-between align-items-start gap-2">
                 <div>
-                    <div class="kpi-label">Partner Requests</div>
+                    <div class="kpi-label">Substitution Requests</div>
                     <div class="kpi-value mt-2">{{ incoming_requests|length }}</div>
                     <div class="small text-muted mt-1">Exchanges &amp; subs involving you</div>
                 </div>
@@ -335,34 +335,34 @@
                             {% if item.role == 'requester' %}
                             <span class="badge bg-info-subtle text-info-emphasis">You Requested</span>
                             {% else %}
-                            <span class="badge bg-primary-subtle text-primary">Partner Swap</span>
+                            <span class="badge bg-primary-subtle text-primary">Swap Request</span>
                             {% endif %}
                         </div>
 
                         {% if item.role == 'requester' %}
                         <div class="text-body">
-                            With <strong>{{ r.target_faculty.name if r.target_faculty else '—' }}</strong>
+                            Exchange With: <strong>{{ r.target_faculty.name if r.target_faculty else '—' }}</strong>
                             {% if r.target_faculty %}<span class="text-muted">({{ r.target_faculty.initials }})</span>{%
                             endif %}
                         </div>
                         <div class="text-muted mt-1">
-                            <span class="badge bg-warning-subtle text-warning-emphasis">Out</span>
-                            Day {{ r.day_order }} {{ r.hour_slot }}
+                            <span class="fw-semibold text-warning-emphasis">Offered Slot:</span>
+                            Day {{ r.day_order }}, {{ r.hour_slot }}
                             &rarr;
-                            <span class="badge bg-info-subtle text-info-emphasis">In</span>
-                            Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}
+                            <span class="fw-semibold text-info-emphasis">Requested Slot:</span>
+                            Day {{ r.swap_day_order }}, {{ r.swap_hour_slot }}
                         </div>
                         {% else %}
                         <div class="text-body">
-                            With <strong>{{ r.requester.name }}</strong> <span class="text-muted">({{
+                            Exchange With: <strong>{{ r.requester.name }}</strong> <span class="text-muted">({{
                                 r.requester.initials }})</span>
                         </div>
                         <div class="text-muted mt-1">
-                            <span class="badge bg-warning-subtle text-warning-emphasis">Out</span>
-                            Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}
+                            <span class="fw-semibold text-warning-emphasis">Offered Slot:</span>
+                            Day {{ r.swap_day_order }}, {{ r.swap_hour_slot }}
                             &rarr;
-                            <span class="badge bg-info-subtle text-info-emphasis">In</span>
-                            Day {{ r.day_order }} {{ r.hour_slot }}
+                            <span class="fw-semibold text-info-emphasis">Requested Slot:</span>
+                            Day {{ r.day_order }}, {{ r.hour_slot }}
                         </div>
                         {% endif %}
 
@@ -510,7 +510,7 @@
                 <span>Submit Request to HOD &amp; Concerned Faculty</span>
             </h2>
             <div class="small text-muted mt-1">
-                Search live timetable slots to pick an exchange partner or free substitute. Submissions notify both the
+                Search live timetable slots to pick a swap faculty or available substitute. Submissions notify both the
                 HOD dashboard and the selected faculty member.
             </div>
         </div>
@@ -553,7 +553,7 @@
                     </div>
 
                     <div class="col-6 col-md-2">
-                        <label class="form-label" for="exMyDay">My Day Order</label>
+                        <label class="form-label" for="exMyDay">Offered Day Order</label>
                         <select name="day_order" id="exMyDay" class="form-select form-select-sm" required>
                             {% for d in day_orders %}
                             <option value="{{ d }}" {% if selected_day==d %}selected{% endif %}>Day {{ d }}</option>
@@ -562,7 +562,7 @@
                     </div>
 
                     <div class="col-6 col-md-2">
-                        <label class="form-label" for="exMyHour">My Hour</label>
+                        <label class="form-label" for="exMyHour">Offered Hour</label>
                         <select name="hour_slot" id="exMyHour" class="form-select form-select-sm" required>
                             {% for h in hours %}
                             <option value="Hour {{ h }}">Hour {{ h }}</option>
@@ -587,7 +587,7 @@
                     </div>
 
                     <div class="col-6 col-md-3">
-                        <label class="form-label" for="exPartnerDay">Partner&rsquo;s Day Order</label>
+                        <label class="form-label" for="exPartnerDay">Requested Day Order</label>
                         <select name="swap_day_order" id="exPartnerDay" class="form-select form-select-sm" required>
                             {% for d in day_orders %}
                             <option value="{{ d }}" {% if selected_day==d %}selected{% endif %}>Day {{ d }}</option>
@@ -596,7 +596,7 @@
                     </div>
 
                     <div class="col-6 col-md-3">
-                        <label class="form-label" for="exPartnerHour">Partner&rsquo;s Hour</label>
+                        <label class="form-label" for="exPartnerHour">Requested Hour</label>
                         <select name="swap_hour_slot" id="exPartnerHour" class="form-select form-select-sm" required>
                             {% for h in hours %}
                             <option value="Hour {{ h }}" {% if h==2 %}selected{% endif %}>Hour {{ h }}</option>
@@ -606,18 +606,18 @@
 
                     <div class="col-md-6 d-flex flex-wrap align-items-end gap-2">
                         <button type="button" id="btnSearchExchangePartners" class="btn btn-soft btn-sm px-3 py-2">
-                            <i class="bi bi-search me-1"></i>Search Partner Faculty
+                            <i class="bi bi-search me-1"></i>Search Swap Faculty
                         </button>
                         <span class="small text-muted" id="exMySlotHint"></span>
                     </div>
 
-                    <!-- Partner Search Results Box -->
+                    <!-- Swap Faculty Search Results Box -->
                     <div class="col-12">
                         <div id="exPartnerResultsWrap" class="search-results-surface d-none">
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                                 <div class="fw-bold small d-flex align-items-center gap-1">
                                     <i class="bi bi-people-fill text-primary"></i>
-                                    <span id="exPartnerResultsTitle">Faculty Teaching in Selected Partner Slot</span>
+                                    <span id="exPartnerResultsTitle">Faculty Teaching in Requested Slot</span>
                                 </div>
                                 <span id="exMyConflictBadge" class="small"></span>
                             </div>
@@ -625,10 +625,10 @@
                                 <table class="table table-sm table-hover align-middle mb-0">
                                     <thead>
                                         <tr>
-                                            <th>Partner Faculty</th>
+                                            <th>Swap Faculty</th>
                                             <th>Class / Section</th>
                                             <th>Subject</th>
-                                            <th>Availability at My Slot</th>
+                                            <th>Availability at Offered Slot</th>
                                             <th class="text-end">Action</th>
                                         </tr>
                                     </thead>
@@ -638,14 +638,14 @@
                         </div>
                     </div>
 
-                    <!-- Selected Partner Confirmation Pill -->
+                    <!-- Selected Swap Faculty Confirmation Pill -->
                     <div class="col-12 d-none" id="exSelectedPartnerBanner">
                         <div
                             class="alert alert-success py-2 px-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2 small border-0">
                             <div>
                                 <i class="bi bi-check-circle-fill me-1"></i>
-                                <strong>Selected Partner:</strong> <span id="exSelectedPartnerText"></span>
-                                <span class="opacity-75 ms-1">(Will notify HOD &amp; Partner Faculty)</span>
+                                <strong>Exchange With:</strong> <span id="exSelectedPartnerText"></span>
+                                <span class="opacity-75 ms-1">(Will notify HOD &amp; Swap Faculty)</span>
                             </div>
                             <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2"
                                 id="btnClearExPartner">
@@ -662,7 +662,7 @@
 
                     <div class="col-md-3 d-flex align-items-end">
                         <button type="submit" class="btn btn-navy btn-sm w-100 py-2">
-                            <i class="bi bi-send me-1"></i>Send to HOD &amp; Partner
+                            <i class="bi bi-send me-1"></i>Send to HOD &amp; Swap Faculty
                         </button>
                     </div>
                 </form>
@@ -717,7 +717,7 @@
 
                     <div class="col-12 d-flex flex-wrap align-items-center gap-2">
                         <button type="button" id="btnSearchFreeSubs" class="btn btn-soft btn-sm px-3 py-2">
-                            <i class="bi bi-search me-1"></i>Search Free Faculty
+                            <i class="bi bi-search me-1"></i>Search Available Faculty
                         </button>
                         <button type="button" id="btnSubHodAssign" class="btn btn-outline-secondary btn-sm px-3 py-2">
                             <i class="bi bi-person-gear me-1"></i>Let HOD Assign Any Available
@@ -725,13 +725,13 @@
                         <span class="small text-muted" id="subMySlotHint"></span>
                     </div>
 
-                    <!-- Free Substitute Faculty Results Box -->
+                    <!-- Available Substitute Faculty Results Box -->
                     <div class="col-12">
                         <div id="subResultsWrap" class="search-results-surface d-none">
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                                 <div class="fw-bold small d-flex align-items-center gap-1">
                                     <i class="bi bi-person-check-fill text-success"></i>
-                                    <span id="subResultsTitle">Free Faculty Available for Substitution</span>
+                                    <span id="subResultsTitle">Available Faculty for Substitution</span>
                                 </div>
                                 <span class="small text-muted">Ranked by avoiding 3-hr streaks, lightest day load, and
                                     cycle workload</span>
@@ -839,13 +839,13 @@
 </div>
 
 {% if incoming_requests %}
-<!-- Incoming Requests Where You Are Tagged as Concerned Partner / Substitute -->
+<!-- Incoming Substitution & Exchange Requests Involving You -->
 <div class="card-soft mb-4 border-primary-subtle" id="incomingRequestsCard">
     <div class="card-soft-header">
         <div>
             <h2 class="section-title">
                 <i class="bi bi-people-fill text-primary"></i>
-                <span>Requests Involving You as Exchange / Substitution Partner</span>
+                <span>Substitution &amp; Exchange Requests Involving You</span>
             </h2>
             <div class="small text-muted mt-1">
                 Colleagues have tagged you on these requests (routed simultaneously to HOD for final approval).
@@ -880,9 +880,12 @@
                         <td class="small text-nowrap">
                             <div class="fw-semibold">{{ r.request_date }}</div>
                             <div class="text-muted">
-                                Day {{ r.day_order }} {{ r.hour_slot }}
-                                {% if r.swap_day_order %} &harr; Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}{%
-                                endif %}
+                                {% if r.swap_day_order %}
+                                Offered Slot: Day {{ r.swap_day_order }}, {{ r.swap_hour_slot }} &rarr; Requested Slot:
+                                Day {{ r.day_order }}, {{ r.hour_slot }}
+                                {% else %}
+                                Day {{ r.day_order }}, {{ r.hour_slot }}
+                                {% endif %}
                             </div>
                         </td>
                         <td class="small">
@@ -911,9 +914,9 @@
         <div>
             <h2 class="section-title">
                 <i class="bi bi-list-check text-primary"></i>
-                <span>My Submitted Requests &amp; HOD Status</span>
+                <span>My Submitted Requests &amp; Approval History</span>
             </h2>
-            <div class="small text-muted mt-1">Track approval status, HOD remarks, or cancel pending requests.</div>
+            <div class="small text-muted mt-1">Track HOD approval status, remarks, or cancel pending requests.</div>
         </div>
         <span class="badge rounded-pill bg-secondary-subtle text-body px-3 py-2">
             {{ my_requests|length }} Total
@@ -927,7 +930,7 @@
                     <tr>
                         <th class="ps-3">Type</th>
                         <th>Date &amp; Slot</th>
-                        <th>Class / Concerned Faculty</th>
+                        <th>Class / Swap Faculty</th>
                         <th>Reason</th>
                         <th class="text-center">Status</th>
                         <th>HOD Remarks</th>
@@ -951,14 +954,20 @@
                         </td>
                         <td class="small text-nowrap">
                             <div class="fw-semibold">{{ r.request_date }}</div>
-                            <div class="text-muted">Day {{ r.day_order or '—' }} &middot; {{ r.hour_slot or '—' }}</div>
+                            {% if r.request_type == 'mutual_exchange' %}
+                            <div class="text-muted">Offered Slot: Day {{ r.day_order or '—' }}, {{ r.hour_slot or '—' }}
+                                &rarr; Requested Slot: Day {{ r.swap_day_order or '—' }}, {{ r.swap_hour_slot or '—' }}
+                            </div>
+                            {% else %}
+                            <div class="text-muted">Day {{ r.day_order or '—' }}, {{ r.hour_slot or '—' }}</div>
+                            {% endif %}
                         </td>
                         <td class="small">
                             {% if r.request_type == 'mutual_exchange' %}
-                            <div>HOD &amp; <strong>{{ r.target_faculty.name if r.target_faculty else '—' }}</strong>
+                            <div>Exchange With: <strong>{{ r.target_faculty.name if r.target_faculty else '—'
+                                    }}</strong>
                             </div>
-                            <div class="text-muted">Swap &harr; Day {{ r.swap_day_order }} {{ r.swap_hour_slot }}{% if
-                                r.class_section %} &middot; {{ r.class_section }}{% endif %}</div>
+                            {% if r.class_section %}<div class="text-muted">{{ r.class_section }}</div>{% endif %}
                             {% elif r.request_type == 'substitution' %}
                             <div>HOD &amp; <strong>{{ r.target_faculty.name if r.target_faculty else 'HOD Assigned'
                                     }}</strong></div>
@@ -971,8 +980,8 @@
                         <td class="small">{{ r.reason }}</td>
                         <td class="text-center">
                             {% if r.status == 'pending' %}
-                            <span
-                                class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3 py-1">Pending</span>
+                            <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3 py-1">Awaiting
+                                HOD Approval</span>
                             {% elif r.status == 'approved' %}
                             <span class="badge rounded-pill bg-success-subtle text-success px-3 py-1">Approved</span>
                             {% else %}
@@ -1052,16 +1061,16 @@
         if (slot && slot.section && slot.section !== "External / BCA") {
             setSelectValueWithFallback(clsEl, slot.section);
             if (subjEl) subjEl.value = slot.subject || "";
-            if (hintEl) hintEl.innerHTML = `<span class="text-success"><i class="bi bi-check-circle me-1"></i>Your slot: <strong>${escapeHtml(slot.section)}</strong> (${escapeHtml(slot.subject)})</span>`;
+            if (hintEl) hintEl.innerHTML = `<span class="text-success"><i class="bi bi-check-circle me-1"></i>Offered Slot: <strong>${escapeHtml(slot.section)}</strong> (${escapeHtml(slot.subject)})</span>`;
         } else if (slot && slot.section === "External / BCA") {
             if (subjEl) subjEl.value = slot.subject || "";
             if (hintEl) hintEl.innerHTML = `<span class="text-warning-emphasis"><i class="bi bi-info-circle me-1"></i>Your slot has External Duty: ${escapeHtml(slot.subject)}</span>`;
         } else {
-            if (hintEl) hintEl.innerHTML = `<span class="text-muted"><i class="bi bi-info-circle me-1"></i>You have a Free Hour on Day ${escapeHtml(day)} Hour ${escapeHtml(hr)}.</span>`;
+            if (hintEl) hintEl.innerHTML = `<span class="text-muted"><i class="bi bi-info-circle me-1"></i>You have a Free Hour on Day ${escapeHtml(day)}, Hour ${escapeHtml(hr)}.</span>`;
         }
     }
 
-    // --- TAB 1: Mutual Hour Exchange Partner Search ---
+    // --- TAB 1: Mutual Hour Exchange Swap Faculty Search ---
     function clearSelectedExchangePartner() {
         document.getElementById("exTargetFacultyId").value = "";
         document.getElementById("exSelectedPartnerBanner").classList.add("d-none");
@@ -1086,7 +1095,7 @@
 
         clearSelectedExchangePartner();
         wrap.classList.remove("d-none");
-        title.textContent = `Faculty Teaching on Day ${pDay} Hour ${pHour}`;
+        title.textContent = `Swap Faculty – Day ${pDay}, Hour ${pHour}`;
         body.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Searching live timetable...</td></tr>';
 
         try {
@@ -1106,17 +1115,17 @@
             }
 
             if (data.same_slot) {
-                conflictBadge.innerHTML = '<span class="badge bg-danger-subtle text-danger">Choose a different Partner Day or Hour</span>';
-                body.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">My slot and Partner slot cannot be the exact same Day and Hour.</td></tr>';
+                conflictBadge.innerHTML = '<span class="badge bg-danger-subtle text-danger">Choose a different Requested Day or Hour</span>';
+                body.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Offered Slot and Requested Slot cannot be the exact same Day and Hour.</td></tr>';
                 return;
             }
 
             conflictBadge.innerHTML = data.me_free_at_partner_slot
-                ? `<span class="badge bg-success-subtle text-success">You are FREE on Day ${escapeHtml(pDay)} Hr ${escapeHtml(pHour)}</span>`
-                : `<span class="badge bg-warning-subtle text-warning-emphasis">Note: You have ${escapeHtml(data.me_partner_conflict)} on Day ${escapeHtml(pDay)} Hr ${escapeHtml(pHour)}</span>`;
+                ? `<span class="badge bg-success-subtle text-success">You are AVAILABLE on Day ${escapeHtml(pDay)}, Hour ${escapeHtml(pHour)}</span>`
+                : `<span class="badge bg-warning-subtle text-warning-emphasis">Note: You have ${escapeHtml(data.me_partner_conflict)} on Day ${escapeHtml(pDay)}, Hour ${escapeHtml(pHour)}</span>`;
 
             if (!data.partners.length) {
-                body.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-3">No department faculty found teaching on Day ${escapeHtml(pDay)} Hour ${escapeHtml(pHour)}.</td></tr>`;
+                body.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-3">No department faculty found teaching on Day ${escapeHtml(pDay)}, Hour ${escapeHtml(pHour)}.</td></tr>`;
                 return;
             }
 
@@ -1128,7 +1137,7 @@
                     ? '<span class="badge bg-info-subtle text-info-emphasis ms-1">Lab</span>'
                     : '';
                 const availHtml = p.partner_free_at_my_slot
-                    ? `<span class="badge bg-success-subtle text-success">Free at Day ${escapeHtml(myDay)} Hr ${escapeHtml(myHour)}</span>`
+                    ? `<span class="badge bg-success-subtle text-success">Available at Day ${escapeHtml(myDay)}, Hour ${escapeHtml(myHour)}</span>`
                     : `<span class="badge bg-warning-subtle text-warning-emphasis">Busy: ${escapeHtml(p.partner_conflict)}</span>`;
 
                 return `
@@ -1163,11 +1172,11 @@
                 });
             });
         } catch (err) {
-            body.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-3">Error loading partner faculty list.</td></tr>';
+            body.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-3">Error loading swap faculty list.</td></tr>';
         }
     }
 
-    // --- TAB 2: Substitution Free Faculty Search ---
+    // --- TAB 2: Substitution Available Faculty Search ---
     function clearSelectedSub() {
         document.getElementById("subTargetFacultyId").value = "";
         document.getElementById("subSelectedBanner").classList.add("d-none");
@@ -1188,8 +1197,8 @@
 
         clearSelectedSub();
         wrap.classList.remove("d-none");
-        title.textContent = `Free Faculty on Day ${day} Hour ${hour}`;
-        body.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Searching free faculty...</td></tr>';
+        title.textContent = `Available Faculty \u2013 Day ${day}, Hour ${hour}`;
+        body.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Searching available faculty...</td></tr>';
 
         try {
             const qs = new URLSearchParams({ day, hour });
@@ -1202,7 +1211,7 @@
             }
 
             if (!data.free_faculty.length) {
-                body.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">No free faculty found for Day ${escapeHtml(day)} Hour ${escapeHtml(hour)}. Click "Let HOD Assign Any Available" instead.</td></tr>`;
+                body.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">No available faculty found for Day ${escapeHtml(day)}, Hour ${escapeHtml(hour)}. Click "Let HOD Assign Any Available" instead.</td></tr>`;
                 return;
             }
 
@@ -1230,7 +1239,7 @@
                         <td class="text-end">
                             <button type="button" class="btn btn-outline-primary btn-sm py-1 px-2 btn-pick-sub"
                                 data-fid="${f.id}"
-                                data-label="${escapeHtml(f.name)} (${escapeHtml(f.initials)}) — Free on Day ${escapeHtml(day)} Hr ${escapeHtml(hour)} (Will notify HOD &amp; Faculty)">
+                                data-label="${escapeHtml(f.name)} (${escapeHtml(f.initials)}) — Available on Day ${escapeHtml(day)}, Hour ${escapeHtml(hour)} (Will notify HOD &amp; Faculty)">
                                 <i class="bi bi-check2 me-1"></i>Select
                             </button>
                         </td>
@@ -1250,7 +1259,7 @@
                 });
             });
         } catch (err) {
-            body.innerHTML = '<tr><td colspan="6" class="text-center text-danger py-3">Error loading free faculty list.</td></tr>';
+            body.innerHTML = '<tr><td colspan="6" class="text-center text-danger py-3">Error loading available faculty list.</td></tr>';
         }
     }
 
@@ -1299,11 +1308,11 @@
             document.getElementById("subSelectedBanner").classList.remove("d-none");
         });
 
-        // Require picking a partner faculty before submitting Mutual Exchange
+        // Require picking a swap faculty before submitting Mutual Exchange
         document.getElementById("exchangeRequestForm")?.addEventListener("submit", (e) => {
             if (!document.getElementById("exTargetFacultyId").value) {
                 e.preventDefault();
-                alert("Please click 'Search Partner Faculty' and select a faculty member from the list before submitting.");
+                alert("Please click 'Search Swap Faculty' and select a faculty member from the list before submitting.");
                 searchExchangePartners();
             }
         });
