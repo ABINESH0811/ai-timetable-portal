@@ -321,29 +321,6 @@ def dashboard():
         all_active_faculty = Faculty.query.filter_by(is_active=True).order_by(Faculty.name.asc()).all(),
     )
 
-@app.route("/faculty/requests/<int:req_id>/cancel", methods=["POST"])
-def faculty_cancel_request(req_id):
-    if session.get("role") != "faculty" or not session.get("faculty_id"):
-        flash("Please sign in to manage your requests.", "warning")
-        return redirect(url_for("login", role="faculty"))
-
-    req = FacultyRequest.query.get_or_404(req_id)
-    if req.faculty_id != session["faculty_id"]:
-        flash("You can only cancel your own submitted requests.", "danger")
-        return redirect(url_for("faculty_portal"))
-
-    if req.status == "cancelled":
-        flash("This request is already cancelled.", "info")
-    elif req.status == "rejected":
-        flash("Rejected requests cannot be cancelled. You can delete it instead.", "warning")
-    else:
-        req.status = "cancelled"
-        db.session.commit()
-        flash("Request cancelled successfully.", "info")
-
-    return redirect(url_for("faculty_portal"))
-
-
 @app.route("/faculty/requests/<int:req_id>/delete", methods=["POST"])
 def faculty_delete_request(req_id):
     if session.get("role") != "faculty" or not session.get("faculty_id"):
