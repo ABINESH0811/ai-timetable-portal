@@ -305,12 +305,13 @@
         <div class="card-soft h-100">
             <div class="card-soft-header">
                 <div>
-                    <h2 class="section-title">
-                        <i class="bi bi-graph-up-arrow text-success"></i>
-                        <span>4-Year Expansion Rollout ({{ params.new_intake }} UG Sec/Yr)</span>
-                    </h2>
-                    <div class="small text-muted mt-1">
-                        Additional Commerce vs. Computer hires projected as expanded sections progress from I to III UG
+                    <h6 class="fw-semibold mb-0">
+                        <i class="bi bi-graph-up-arrow me-1"></i>
+                        3-Year {% if params.new_intake > 3 %}Expansion{% else %}Staffing{% endif %} Rollout ({{
+                        params.new_intake }} UG Sec/Yr)
+                    </h6>
+                    <div class="small text-muted">
+                        Additional Commerce vs. Computer hires projected as cohorts progress from I to III UG
                     </div>
                 </div>
             </div>
