@@ -2350,7 +2350,7 @@ def predictor():
 
     params = {
         "semester_type": request.values.get("semester_type", "EVEN"),
-        "ug1": int(request.values.get("ug1", 4)),
+        "ug1": int(request.values.get("ug1", 3)),
         "ug2": int(request.values.get("ug2", 3)),
         "ug3": int(request.values.get("ug3", 3)),
         "pg1": int(request.values.get("pg1", 1)),
