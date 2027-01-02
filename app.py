@@ -833,15 +833,6 @@ def faculty_submit_request():
     subject_name = (request.form.get("subject_name") or "").strip()
     reason = (request.form.get("reason") or "").strip()
 
-    target_fac = Faculty.query.get(target_faculty_id) if target_faculty_id else None
-    if target_fac:
-        flash(
-            f"Request sent to HOD and notified {target_fac.name} ({target_fac.initials}).",
-            "success",
-        )
-    else:
-        flash("Request submitted to HOD for review.", "success")
-
     if req_type not in ("mutual_exchange", "substitution", "leave_permission"):
         flash("Invalid request type.", "danger")
         return redirect(url_for("faculty_portal"))
@@ -850,8 +841,11 @@ def faculty_submit_request():
         flash("Please select a date and provide a reason.", "warning")
         return redirect(url_for("faculty_portal"))
 
-    target_id_raw = (request.form.get("target_faculty_id") or "").strip()
-    target_faculty_id = int(target_id_raw) if target_id_raw.isdigit() else None
+    raw_target_id = (request.form.get("target_faculty_id") or "").strip()
+    try:
+        target_faculty_id = int(raw_target_id) if raw_target_id else None
+    except ValueError:
+        target_faculty_id = None
 
     swap_day_order = (request.form.get("swap_day_order") or "").strip().upper() or None
     swap_hour_slot = (request.form.get("swap_hour_slot") or "").strip() or None
@@ -861,11 +855,18 @@ def faculty_submit_request():
         if not target_faculty_id or not day_order or not hour_slot or not swap_day_order or not swap_hour_slot:
             flash("For Mutual Exchange, select the partner faculty and both hour slots.", "warning")
             return redirect(url_for("faculty_portal"))
+        if target_faculty_id == fac.id:
+            flash("You cannot select yourself as an exchange partner.", "warning")
+            return redirect(url_for("faculty_portal"))
     elif req_type == "substitution":
         if not day_order or not hour_slot:
             flash("For Substitution, select the Day Order and Hour Slot.", "warning")
             return redirect(url_for("faculty_portal"))
+        if target_faculty_id == fac.id:
+            flash("You cannot select yourself as a substitute.", "warning")
+            return redirect(url_for("faculty_portal"))
     elif req_type == "leave_permission":
+        target_faculty_id = None
         leave_scope = leave_scope or "Single Hour Permission"
         if leave_scope == "Single Hour Permission" and not hour_slot:
             flash("Please choose which hour you need permission for.", "warning")
@@ -873,10 +874,15 @@ def faculty_submit_request():
         if leave_scope != "Single Hour Permission":
             hour_slot = leave_scope
 
+    target_fac = Faculty.query.get(target_faculty_id) if target_faculty_id else None
+    if target_faculty_id and not target_fac:
+        flash("Selected faculty member could not be found.", "danger")
+        return redirect(url_for("faculty_portal"))
+
     new_req = FacultyRequest(
         request_type=req_type,
         faculty_id=fac.id,
-        target_faculty_id=target_faculty_id,
+        target_faculty_id=target_fac.id if target_fac else None,
         request_date=req_date,
         day_order=day_order or None,
         hour_slot=hour_slot or None,
@@ -896,7 +902,14 @@ def faculty_submit_request():
         "substitution": "Substitution",
         "leave_permission": leave_scope or "Permission / Leave",
     }
-    flash(f"{labels[req_type]} request submitted to the HOD for approval.", "success")
+    if target_fac:
+        flash(
+            f"{labels[req_type]} request sent to HOD and notified {target_fac.name} ({target_fac.initials}).",
+            "success",
+        )
+    else:
+        flash(f"{labels[req_type]} request submitted to the HOD for approval.", "success")
+
     return redirect(url_for("faculty_portal"))
 
 
