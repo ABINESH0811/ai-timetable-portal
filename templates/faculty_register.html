@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>New Faculty Registration | Dept. of Commerce (CA) — St. Joseph's College</title>
+    <title>New Faculty Registration | Department of Commerce Computer Applications — St. Joseph's College</title>
 
     <!-- Prevent theme flash before stylesheet paints -->
     <script>
@@ -36,19 +36,19 @@
             --navy-hover: #0e2650;
             --navy-soft: #eaf1fc;
             --navy-border: #c7d9f7;
-            --masthead-bg: #0c1f3f;
-            --masthead-deep: #08152c;
-            --gold: #d4a441;
-            --gold-soft: #f6e3ad;
-            --heading: #0f254c;
+            --masthead-bg: #0b1c3a;
+            --masthead-deep: #071329;
+            --gold: #dca83c;
+            --gold-soft: #fde68a;
+            --heading: #0b1f44;
             --ink: #0f172a;
             --ink-secondary: #334155;
             --muted: #64748b;
             --border: #e2e8f0;
             --border-strong: #cbd5e1;
-            --radius: 16px;
+            --radius: 18px;
             --radius-sm: 10px;
-            --shadow-card: 0 12px 32px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+            --shadow-card: 0 14px 36px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
             --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.16);
         }
 
@@ -60,8 +60,8 @@
             --navy-hover: #1d4ed8;
             --navy-soft: rgba(37, 99, 235, 0.18);
             --navy-border: rgba(96, 165, 250, 0.34);
-            --masthead-bg: #081326;
-            --masthead-deep: #050d1c;
+            --masthead-bg: #071226;
+            --masthead-deep: #050c1b;
             --heading: #f1f5f9;
             --ink: #e2e8f0;
             --ink-secondary: #cbd5e1;
@@ -92,7 +92,6 @@
                 linear-gradient(90deg, rgba(20, 52, 107, 0.03) 1px, transparent 1px);
             background-size: 40px 40px;
             -webkit-font-smoothing: antialiased;
-            transition: background-color 0.2s ease, color 0.2s ease;
         }
 
         [data-bs-theme="dark"] body {
@@ -101,7 +100,6 @@
                 linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
         }
 
-        /* Official College Masthead */
         .erp-masthead {
             background: linear-gradient(180deg, var(--masthead-bg) 0%, var(--masthead-deep) 100%);
             border-bottom: 2px solid var(--gold);
@@ -110,9 +108,9 @@
         }
 
         .masthead-inner {
-            max-width: 1200px;
+            max-width: 1220px;
             margin: 0 auto;
-            padding: 14px 20px;
+            padding: 13px 22px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -128,7 +126,7 @@
             width: 36px;
             height: 36px;
             border-radius: 999px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.22);
             background: rgba(255, 255, 255, 0.08);
             color: #e2e8f0;
             display: inline-flex;
@@ -139,20 +137,20 @@
         }
 
         .masthead-theme-btn:hover {
-            background: rgba(255, 255, 255, 0.16);
-            border-color: rgba(255, 255, 255, 0.35);
+            background: rgba(255, 255, 255, 0.18);
+            border-color: rgba(255, 255, 255, 0.4);
             color: #ffffff;
         }
 
         .college-crest-wrap {
             flex-shrink: 0;
-            width: 66px;
-            height: 66px;
+            width: 68px;
+            height: 68px;
             border-radius: 50%;
             background: #ffffff;
             padding: 4px;
             border: 2px solid var(--gold);
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -166,22 +164,21 @@
         }
 
         .college-crest-fallback {
-            color: #0c1f3f;
-            font-size: 1.8rem;
+            color: #0b1c3a;
+            font-size: 1.85rem;
             display: none;
         }
 
         .college-meta {
             text-align: center;
-            padding-right: 40px;
-            padding-left: 40px;
+            padding: 0 42px;
         }
 
         .college-name {
             font-family: "Playfair Display", Georgia, serif;
             font-weight: 700;
-            font-size: clamp(1.08rem, 2vw, 1.48rem);
-            letter-spacing: 0.4px;
+            font-size: clamp(1.1rem, 2.1vw, 1.52rem);
+            letter-spacing: 0.45px;
             color: #ffffff;
             margin: 0 0 3px;
         }
@@ -189,7 +186,7 @@
         .college-accreditation {
             font-size: 0.74rem;
             line-height: 1.45;
-            color: rgba(226, 232, 240, 0.86);
+            color: rgba(226, 232, 240, 0.88);
             margin: 0;
         }
 
@@ -211,17 +208,17 @@
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            padding: 2px 10px;
+            padding: 2px 11px;
             border-radius: 999px;
-            font-size: 0.7rem;
+            font-size: 0.71rem;
             font-weight: 700;
             color: #1c1302;
-            background: linear-gradient(135deg, #f3d27a 0%, #d4a441 100%);
+            background: linear-gradient(135deg, #f5d67f 0%, #dca83c 100%);
         }
 
         .campus-location {
             font-size: 0.74rem;
-            color: rgba(226, 232, 240, 0.88);
+            color: rgba(226, 232, 240, 0.9);
             display: inline-flex;
             align-items: center;
             gap: 4px;
@@ -234,39 +231,29 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            padding: 28px 16px 36px;
+            padding: 26px 16px 36px;
+            gap: 18px;
         }
 
-        .register-card {
+        /* Department Logo Stacked Above Department Name */
+        .dept-header-block {
+            text-align: center;
             width: 100%;
-            max-width: 580px;
-            background-color: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: var(--radius);
-            box-shadow: var(--shadow-card);
-            overflow: hidden;
-        }
-
-        .dept-banner {
-            padding: 18px 26px;
-            background-color: var(--bg-subtle);
-            border-bottom: 1px solid var(--border);
-            display: flex;
-            align-items: center;
-            gap: 14px;
+            max-width: 660px;
         }
 
         .dept-logo-ring {
-            width: 48px;
-            height: 48px;
-            border-radius: 12px;
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 10px;
+            border-radius: 16px;
             background: #ffffff;
-            padding: 5px;
-            border: 1px solid var(--border-strong);
+            padding: 6px;
+            border: 1.5px solid var(--gold);
+            box-shadow: 0 10px 24px rgba(11, 28, 58, 0.16), 0 0 0 4px rgba(220, 168, 60, 0.14);
             display: flex;
             align-items: center;
             justify-content: center;
-            flex-shrink: 0;
         }
 
         .dept-logo-img {
@@ -276,28 +263,46 @@
         }
 
         .dept-logo-fallback {
-            color: #14346b;
-            font-size: 1.4rem;
+            color: #0b1c3a;
+            font-size: 1.7rem;
             display: none;
         }
 
         .dept-title {
-            font-size: 0.86rem;
-            font-weight: 700;
-            letter-spacing: 0.04em;
+            font-size: clamp(0.95rem, 1.55vw, 1.15rem);
+            font-weight: 800;
+            letter-spacing: 0.08em;
             text-transform: uppercase;
             color: var(--heading);
-            margin: 0;
+            margin: 0 0 5px;
             line-height: 1.3;
         }
 
-        .dept-subtitle {
+        .dept-erp-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
             font-size: 0.78rem;
+            font-weight: 600;
             color: var(--muted);
-            margin-top: 2px;
         }
 
-        .register-body {
+        .dept-erp-tag::before,
+        .dept-erp-tag::after {
+            content: "";
+            width: 26px;
+            height: 1.5px;
+            background: linear-gradient(90deg, transparent, #3b82f6, transparent);
+        }
+
+        .register-card {
+            width: 100%;
+            max-width: 560px;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-top: 3px solid #2563eb;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-card);
             padding: 24px 26px 22px;
         }
 
@@ -307,19 +312,20 @@
             align-items: center;
             justify-content: space-between;
             gap: 10px;
+            padding-bottom: 14px;
             margin-bottom: 18px;
+            border-bottom: 1px solid var(--border);
         }
 
         .form-head-title {
-            font-size: 1.15rem;
+            font-size: 1.12rem;
             font-weight: 700;
             color: var(--heading);
             margin: 0;
-            letter-spacing: -0.015em;
         }
 
         .form-head-sub {
-            font-size: 0.82rem;
+            font-size: 0.8rem;
             color: var(--muted);
             margin-top: 2px;
         }
@@ -337,7 +343,6 @@
             gap: 5px;
         }
 
-        /* Form Controls */
         .erp-label {
             display: block;
             font-size: 0.78rem;
@@ -406,7 +411,6 @@
             cursor: pointer;
             display: inline-flex;
             align-items: center;
-            transition: color 0.15s ease;
         }
 
         .pwd-toggle-btn:hover {
@@ -434,19 +438,20 @@
             font-size: 0.92rem;
             font-weight: 600;
             color: #ffffff;
-            background-color: var(--navy);
-            box-shadow: 0 2px 8px rgba(20, 52, 107, 0.22);
-            transition: background-color 0.15s ease, box-shadow 0.15s ease;
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28);
+            transition: filter 0.15s ease, transform 0.15s ease;
         }
 
         .btn-register:hover {
-            background-color: var(--navy-hover);
-            box-shadow: 0 6px 16px rgba(20, 52, 107, 0.28);
+            filter: brightness(1.06);
+            transform: translateY(-1px);
         }
 
         .btn-register:disabled {
             opacity: 0.75;
             cursor: not-allowed;
+            transform: none;
         }
 
         .card-foot {
@@ -495,18 +500,16 @@
             }
 
             .college-crest-wrap {
-                width: 56px;
-                height: 56px;
+                width: 58px;
+                height: 58px;
             }
 
             .college-meta {
                 padding: 0;
             }
 
-            .dept-banner,
-            .register-body {
-                padding-left: 18px;
-                padding-right: 18px;
+            .register-card {
+                padding: 20px 18px;
             }
         }
     </style>
@@ -528,10 +531,10 @@
             <div class="college-meta">
                 <h1 class="college-name">ST. JOSEPH&rsquo;S COLLEGE (AUTONOMOUS)</h1>
                 <p class="college-accreditation">
-                    Accredited at <strong>A++ Grade (Cycle IV)</strong> by NAAC &middot; Special Heritage Status Awarded
-                    by UGC<br class="d-none d-md-inline">
-                    College with Potential for Excellence by UGC &middot; DBT &ndash; STAR &amp; DST &ndash; FIST
-                    Sponsored College
+                    Accredited at <strong>A++ Grade (Cycle IV)</strong> by NAAC, Special Heritage Status Awarded by
+                    UGC<br class="d-none d-md-inline">
+                    College with Potential for Excellence by UGC, DBT &ndash; STAR &amp; DST &ndash; FIST Sponsored
+                    College
                 </p>
                 <div class="college-substrip">
                     <span class="nirf-badge">
@@ -551,169 +554,161 @@
         </div>
     </header>
 
-    <!-- Centered Registration Card -->
+    <!-- Main Centered Section -->
     <main class="erp-main">
+        <!-- Department Logo Stacked Above Department Name -->
+        <div class="dept-header-block">
+            <div class="dept-logo-ring">
+                <img src="{{ url_for('static', filename='images/dept_logo.png') }}"
+                    alt="Department of Commerce Computer Applications Logo" class="dept-logo-img"
+                    onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
+                <span class="dept-logo-fallback" aria-hidden="true">
+                    <i class="bi bi-pc-display-horizontal"></i>
+                </span>
+            </div>
+            <h2 class="dept-title">DEPARTMENT OF COMMERCE COMPUTER APPLICATIONS</h2>
+            <div class="dept-erp-tag">Faculty Onboarding &amp; Portal Registration</div>
+        </div>
+
         <section class="register-card" aria-label="New Faculty Registration">
-            <!-- Department Identity Strip -->
-            <div class="dept-banner">
-                <div class="dept-logo-ring">
-                    <img src="{{ url_for('static', filename='images/dept_logo.png') }}"
-                        alt="Department of Commerce Computer Applications Logo" class="dept-logo-img"
-                        onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
-                    <span class="dept-logo-fallback" aria-hidden="true">
-                        <i class="bi bi-pc-display-horizontal"></i>
-                    </span>
-                </div>
+            <div class="form-head">
                 <div>
-                    <h2 class="dept-title">Department of Commerce (Computer Applications)</h2>
-                    <div class="dept-subtitle">Shift II Timetable Portal &middot; Faculty Onboarding</div>
+                    <h3 class="form-head-title">New Faculty Registration</h3>
+                    <div class="form-head-sub">Create your Shift II Faculty Portal credentials for Academic Year
+                        2026&ndash;27.</div>
                 </div>
+                <span class="role-pill">
+                    <i class="bi bi-person-plus-fill"></i>Faculty Account
+                </span>
             </div>
 
-            <!-- Registration Form Body -->
-            <div class="register-body">
-                <div class="form-head">
-                    <div>
-                        <h3 class="form-head-title">New Faculty Registration</h3>
-                        <div class="form-head-sub">Create your Faculty Portal credentials for Academic Year
-                            2026&ndash;27.</div>
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            {% for category, message in messages %}
+            {% set alert_cat = 'danger' if category in ['danger', 'error'] else ('warning' if category == 'warning' else
+            'success') %}
+            <div class="alert alert-{{ alert_cat }} d-flex align-items-center gap-2 py-2 px-3 small mb-3 border-0"
+                role="alert">
+                <i
+                    class="bi bi-{% if alert_cat == 'danger' %}exclamation-octagon-fill{% elif alert_cat == 'warning' %}exclamation-triangle-fill{% else %}check-circle-fill{% endif %} flex-shrink-0"></i>
+                <div>{{ message }}</div>
+            </div>
+            {% endfor %}
+            {% endif %}
+            {% endwith %}
+
+            <div id="regClientAlert"
+                class="alert alert-warning d-none d-flex align-items-center gap-2 py-2 px-3 small mb-3 border-0"
+                role="alert"></div>
+
+            <form method="POST" id="facultyRegisterForm" autocomplete="off">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label for="regFullName" class="erp-label">Full Name</label>
+                        <div class="field-wrap">
+                            <span class="field-icon"><i class="bi bi-person"></i></span>
+                            <input type="text" id="regFullName" name="full_name" class="field-input"
+                                placeholder="Enter full name with title" autocomplete="name" required autofocus>
+                        </div>
                     </div>
-                    <span class="role-pill">
-                        <i class="bi bi-person-plus-fill"></i>Faculty Account
-                    </span>
+
+                    <div class="col-md-6">
+                        <label for="regFacultyId" class="erp-label">Faculty ID</label>
+                        <div class="field-wrap">
+                            <span class="field-icon"><i class="bi bi-person-badge"></i></span>
+                            <input type="text" id="regFacultyId" name="faculty_id" class="field-input text-uppercase"
+                                placeholder="Enter faculty ID" maxlength="7" required>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="regInitials" class="erp-label">Faculty Initials</label>
+                        <div class="field-wrap">
+                            <span class="field-icon"><i class="bi bi-person-vcard"></i></span>
+                            <input type="text" id="regInitials" name="initials" class="field-input text-uppercase"
+                                placeholder="Enter timetable initials" maxlength="10" required>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="regDesignation" class="erp-label">Designation</label>
+                        <div class="field-wrap">
+                            <span class="field-icon"><i class="bi bi-award"></i></span>
+                            <select id="regDesignation" name="designation" class="field-select" required>
+                                <option value="Assistant Professor" selected>Assistant Professor</option>
+                                <option value="Associate Professor">Associate Professor</option>
+                                <option value="Professor">Professor</option>
+                                <option value="Guest Lecturer">Guest Lecturer</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="regEmail" class="erp-label">Institutional Email</label>
+                        <div class="field-wrap">
+                            <span class="field-icon"><i class="bi bi-envelope"></i></span>
+                            <input type="email" id="regEmail" name="email" class="field-input"
+                                placeholder="Enter institutional email" autocomplete="email" required>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="regPassword" class="erp-label">Create Password</label>
+                        <div class="field-wrap">
+                            <span class="field-icon"><i class="bi bi-key"></i></span>
+                            <input type="password" id="regPassword" name="password" class="field-input"
+                                placeholder="Minimum 6 characters" minlength="6" autocomplete="new-password" required>
+                            <button type="button" class="pwd-toggle-btn"
+                                onclick="toggleRegPassword('regPassword', 'regPwdIcon1')"
+                                aria-label="Show or hide password">
+                                <i class="bi bi-eye" id="regPwdIcon1"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="regConfirmPassword" class="erp-label">Confirm Password</label>
+                        <div class="field-wrap">
+                            <span class="field-icon"><i class="bi bi-shield-check"></i></span>
+                            <input type="password" id="regConfirmPassword" name="confirm_password" class="field-input"
+                                placeholder="Re-enter password" minlength="6" autocomplete="new-password" required>
+                            <button type="button" class="pwd-toggle-btn"
+                                onclick="toggleRegPassword('regConfirmPassword', 'regPwdIcon2')"
+                                aria-label="Show or hide confirm password">
+                                <i class="bi bi-eye" id="regPwdIcon2"></i>
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
-                {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                {% for category, message in messages %}
-                {% set alert_cat = 'danger' if category in ['danger', 'error'] else ('warning' if category == 'warning'
-                else 'success') %}
-                <div class="alert alert-{{ alert_cat }} d-flex align-items-center gap-2 py-2 px-3 small mb-3 border-0"
-                    role="alert">
-                    <i
-                        class="bi bi-{% if alert_cat == 'danger' %}exclamation-octagon-fill{% elif alert_cat == 'warning' %}exclamation-triangle-fill{% else %}check-circle-fill{% endif %} flex-shrink-0"></i>
-                    <div>{{ message }}</div>
+                <div class="approval-note">
+                    <i class="bi bi-info-circle text-primary mt-1 flex-shrink-0"></i>
+                    <span>New accounts are reviewed and activated by the Head of Department before portal sign-in is
+                        enabled.</span>
                 </div>
-                {% endfor %}
-                {% endif %}
-                {% endwith %}
 
-                <div id="regClientAlert"
-                    class="alert alert-warning d-none d-flex align-items-center gap-2 py-2 px-3 small mb-3 border-0"
-                    role="alert"></div>
+                <button type="submit" id="regSubmitBtn" class="btn-register mt-3">
+                    <i class="bi bi-person-check-fill me-1"></i>Register Faculty Account
+                </button>
+            </form>
 
-                <form method="POST" id="facultyRegisterForm" autocomplete="off">
-                    <div class="row g-3">
-                        <div class="col-12">
-                            <label for="regFullName" class="erp-label">Full Name</label>
-                            <div class="field-wrap">
-                                <span class="field-icon"><i class="bi bi-person"></i></span>
-                                <input type="text" id="regFullName" name="full_name" class="field-input"
-                                    placeholder="Enter full name with title" autocomplete="name" required autofocus>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label for="regFacultyId" class="erp-label">Faculty ID</label>
-                            <div class="field-wrap">
-                                <span class="field-icon"><i class="bi bi-person-badge"></i></span>
-                                <input type="text" id="regFacultyId" name="faculty_id"
-                                    class="field-input text-uppercase" placeholder="Enter faculty ID" maxlength="7"
-                                    required>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label for="regInitials" class="erp-label">Faculty Initials</label>
-                            <div class="field-wrap">
-                                <span class="field-icon"><i class="bi bi-person-vcard"></i></span>
-                                <input type="text" id="regInitials" name="initials" class="field-input text-uppercase"
-                                    placeholder="Enter timetable initials" maxlength="10" required>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label for="regDesignation" class="erp-label">Designation</label>
-                            <div class="field-wrap">
-                                <span class="field-icon"><i class="bi bi-award"></i></span>
-                                <select id="regDesignation" name="designation" class="field-select" required>
-                                    <option value="Assistant Professor" selected>Assistant Professor</option>
-                                    <option value="Associate Professor">Associate Professor</option>
-                                    <option value="Professor">Professor</option>
-                                    <option value="Guest Lecturer">Guest Lecturer</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label for="regEmail" class="erp-label">Institutional Email</label>
-                            <div class="field-wrap">
-                                <span class="field-icon"><i class="bi bi-envelope"></i></span>
-                                <input type="email" id="regEmail" name="email" class="field-input"
-                                    placeholder="Enter institutional email" autocomplete="email" required>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label for="regPassword" class="erp-label">Create Password</label>
-                            <div class="field-wrap">
-                                <span class="field-icon"><i class="bi bi-key"></i></span>
-                                <input type="password" id="regPassword" name="password" class="field-input"
-                                    placeholder="Minimum 6 characters" minlength="6" autocomplete="new-password"
-                                    required>
-                                <button type="button" class="pwd-toggle-btn"
-                                    onclick="toggleRegPassword('regPassword', 'regPwdIcon1')"
-                                    aria-label="Show or hide password">
-                                    <i class="bi bi-eye" id="regPwdIcon1"></i>
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label for="regConfirmPassword" class="erp-label">Confirm Password</label>
-                            <div class="field-wrap">
-                                <span class="field-icon"><i class="bi bi-shield-check"></i></span>
-                                <input type="password" id="regConfirmPassword" name="confirm_password"
-                                    class="field-input" placeholder="Re-enter password" minlength="6"
-                                    autocomplete="new-password" required>
-                                <button type="button" class="pwd-toggle-btn"
-                                    onclick="toggleRegPassword('regConfirmPassword', 'regPwdIcon2')"
-                                    aria-label="Show or hide confirm password">
-                                    <i class="bi bi-eye" id="regPwdIcon2"></i>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="approval-note">
-                        <i class="bi bi-info-circle text-primary mt-1 flex-shrink-0"></i>
-                        <span>New accounts are reviewed and activated by the Head of Department before portal sign-in is
-                            enabled.</span>
-                    </div>
-
-                    <button type="submit" id="regSubmitBtn" class="btn-register mt-3">
-                        <i class="bi bi-person-check-fill me-1"></i>Register Faculty Account
-                    </button>
-                </form>
-
-                <div class="card-foot">
-                    <div>
-                        Already registered?
-                        <a href="{{ url_for('login', role='faculty') }}" class="back-login-link ms-1">
-                            Sign in to Faculty Portal
-                        </a>
-                    </div>
-                    <span class="small">
-                        <i class="bi bi-lock-fill text-primary me-1"></i>Department Verified
-                    </span>
+            <div class="card-foot">
+                <div>
+                    Already registered?
+                    <a href="{{ url_for('login', role='faculty') }}" class="back-login-link ms-1">
+                        Sign in to Faculty Portal
+                    </a>
                 </div>
+                <span class="small">
+                    <i class="bi bi-lock-fill text-primary me-1"></i>Department Verified
+                </span>
             </div>
         </section>
     </main>
 
     <footer class="erp-footer">
-        &copy; St. Joseph&rsquo;s College (Autonomous), Tiruchirappalli &middot; Department of Commerce (Computer
-        Applications)
+        &copy; St. Joseph&rsquo;s College (Autonomous), Tiruchirappalli &middot; Department of Commerce Computer
+        Applications
     </footer>
 
     <script>
@@ -726,7 +721,6 @@
             icon.className = hidden ? "bi bi-eye-slash" : "bi bi-eye";
         }
 
-        // Sync Light / Dark theme with the rest of the portal
         (function () {
             function syncIcons(theme) {
                 const isDark = theme === "dark";
@@ -757,7 +751,6 @@
             });
         })();
 
-        // Normalize uppercase codes & validate password confirmation
         ["regFacultyId", "regInitials"].forEach(function (id) {
             document.getElementById(id)?.addEventListener("input", function () {
                 this.value = this.value.toUpperCase().replace(/\s+/g, "");

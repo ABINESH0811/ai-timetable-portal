@@ -168,14 +168,13 @@ table th {
 }
 
 .portal-brand-sub {
-    font-size: 0.68rem;
+    font-size: 0.62rem;
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--muted);
-    line-height: 1;
-    display: block;
-    margin-top: 2px;
+    line-height: 1.1;
+    white-space: nowrap;
 }
 
 .nav-pills-custom .nav-link {
